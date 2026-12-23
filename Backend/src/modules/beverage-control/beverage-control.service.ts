@@ -1,0 +1,407 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { InventoryPostingService } from '../inventory/inventory-posting.service.js';
+import { AuditService } from '../audit/audit.service.js';
+import type { AuthUser } from '../../common/interfaces/auth-user.interface.js';
+
+@Injectable()
+export class BeverageControlService {
+  constructor(
+    private db: DataSource,
+    private inventory: InventoryPostingService,
+    private audit: AuditService,
+  ) {}
+  configs(b: string) {
+    return this.db.query(
+      `SELECT c.*,p.sku,p.name product_name FROM beverage_product_configs c JOIN products p ON p.id=c.product_id WHERE c.business_id=$1 ORDER BY p.name`,
+      [b],
+    );
+  }
+  async config(b: string, id: string) {
+    const [r] = await this.db.query(
+      `SELECT c.*,p.sku,p.name product_name FROM beverage_product_configs c JOIN products p ON p.id=c.product_id WHERE c.business_id=$1 AND c.id=$2`,
+      [b, id],
+    );
+    if (!r) throw new NotFoundException('Beverage configuration not found');
+    return r;
+  }
+  async saveConfig(b: string, d: any, id?: string) {
+    if (!d.productId || !d.volumeUnitId || Number(d.containerVolume) <= 0)
+      throw new BadRequestException(
+        'Product, volume unit and positive container volume are required',
+      );
+    const [p] = await this.db.query(
+      `SELECT id,track_inventory FROM products WHERE business_id=$1 AND id=$2 AND deleted_at IS NULL`,
+      [b, d.productId],
+    );
+    if (!p?.track_inventory)
+      throw new BadRequestException('Product must be inventory tracked');
+    if (
+      d.measurementMethod === 'WEIGHT_BASED' &&
+      (!(Number(d.fullContainerWeight) > Number(d.emptyContainerWeight)) ||
+        Number(d.liquidDensityGPerMl) <= 0)
+    )
+      throw new BadRequestException(
+        'Weight measurement requires full/empty weights and density',
+      );
+    if (id) {
+      const [active] = await this.db.query(
+        `SELECT 1 FROM open_beverage_containers WHERE business_id=$1 AND product_id=(SELECT product_id FROM beverage_product_configs WHERE id=$2) AND status='OPEN' LIMIT 1`,
+        [b, id],
+      );
+      if (active && d.containerVolume)
+        throw new ConflictException(
+          'Container volume cannot change while bottles are open',
+        );
+      const r = await this.db.query(
+        `UPDATE beverage_product_configs SET volume_unit_id=$3,container_volume=$4,container_type=$5::beverage_container_type,control_type=$6::beverage_control_type,measurement_method=$7::beverage_measurement_method,empty_container_weight=$8,full_container_weight=$9,liquid_density_g_per_ml=$10,default_open_location_id=$11,expiry_after_opening_hours=$12,allow_multiple_open_containers=$13,updated_at=now() WHERE business_id=$1 AND id=$2 RETURNING *`,
+        [
+          b,
+          id,
+          d.volumeUnitId,
+          d.containerVolume,
+          d.containerType ?? 'BOTTLE',
+          d.controlType ?? 'POUR_CONTROLLED',
+          d.measurementMethod ?? 'EXACT_VOLUME',
+          d.emptyContainerWeight ?? null,
+          d.fullContainerWeight ?? null,
+          d.liquidDensityGPerMl ?? null,
+          d.defaultOpenLocationId ?? null,
+          d.expiryAfterOpeningHours ?? null,
+          d.allowMultipleOpenContainers !== false,
+        ],
+      );
+      if (!r[0])
+        throw new NotFoundException('Beverage configuration not found');
+      return r[0];
+    }
+    return this.db.query(
+      `INSERT INTO beverage_product_configs(business_id,product_id,volume_unit_id,container_volume,container_type,control_type,measurement_method,empty_container_weight,full_container_weight,liquid_density_g_per_ml,default_open_location_id,expiry_after_opening_hours,allow_multiple_open_containers) VALUES($1,$2,$3,$4,$5::beverage_container_type,$6::beverage_control_type,$7::beverage_measurement_method,$8,$9,$10,$11,$12,$13) RETURNING *`,
+      [
+        b,
+        d.productId,
+        d.volumeUnitId,
+        d.containerVolume,
+        d.containerType ?? 'BOTTLE',
+        d.controlType ?? 'POUR_CONTROLLED',
+        d.measurementMethod ?? 'EXACT_VOLUME',
+        d.emptyContainerWeight ?? null,
+        d.fullContainerWeight ?? null,
+        d.liquidDensityGPerMl ?? null,
+        d.defaultOpenLocationId ?? null,
+        d.expiryAfterOpeningHours ?? null,
+        d.allowMultipleOpenContainers !== false,
+      ],
+    );
+  }
+  status(b: string, id: string, active: boolean) {
+    return this.db
+      .query(
+        `UPDATE beverage_product_configs SET is_active=$3,updated_at=now() WHERE business_id=$1 AND id=$2 RETURNING *`,
+        [b, id, active],
+      )
+      .then((r) => {
+        if (!r[0])
+          throw new NotFoundException('Beverage configuration not found');
+        return r[0];
+      });
+  }
+  pourSizes(b: string, p: string) {
+    return this.db.query(
+      `SELECT * FROM beverage_pour_sizes WHERE business_id=$1 AND product_id=$2 ORDER BY name`,
+      [b, p],
+    );
+  }
+  createPour(b: string, p: string, d: any) {
+    if (
+      !d.code ||
+      !d.name ||
+      Number(d.volume) <= 0 ||
+      Number(d.baseVolumeMl) <= 0
+    )
+      throw new BadRequestException('Valid pour size is required');
+    return this.db
+      .query(
+        `INSERT INTO beverage_pour_sizes(business_id,product_id,code,name,volume,volume_unit_id,base_volume_ml,menu_item_id,is_default) SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9 FROM products p WHERE p.business_id=$1 AND p.id=$2 AND p.track_inventory=true RETURNING *`,
+        [
+          b,
+          p,
+          d.code,
+          d.name,
+          d.volume,
+          d.volumeUnitId,
+          d.baseVolumeMl,
+          d.menuItemId ?? null,
+          d.isDefault === true,
+        ],
+      )
+      .then((r) => {
+        if (!r[0]) throw new BadRequestException('Product is invalid');
+        return r[0];
+      });
+  }
+  updatePour(b: string, p: string, id: string, d: any) {
+    return this.db
+      .query(
+        `UPDATE beverage_pour_sizes SET name=coalesce($4,name),volume=coalesce($5,volume),base_volume_ml=coalesce($6,base_volume_ml),is_default=coalesce($7,is_default),updated_at=now() WHERE business_id=$1 AND product_id=$2 AND id=$3 RETURNING *`,
+        [
+          b,
+          p,
+          id,
+          d.name ?? null,
+          d.volume ?? null,
+          d.baseVolumeMl ?? null,
+          d.isDefault ?? null,
+        ],
+      )
+      .then((r) => {
+        if (!r[0]) throw new NotFoundException('Pour size not found');
+        return r[0];
+      });
+  }
+  pourStatus(b: string, p: string, id: string, active: boolean) {
+    return this.db
+      .query(
+        `UPDATE beverage_pour_sizes SET is_active=$4,updated_at=now() WHERE business_id=$1 AND product_id=$2 AND id=$3 RETURNING *`,
+        [b, p, id, active],
+      )
+      .then((r) => {
+        if (!r[0]) throw new NotFoundException('Pour size not found');
+        return r[0];
+      });
+  }
+  async open(b: string, branch: string, u: AuthUser, d: any) {
+    return this.inventory.transaction(async (m) => {
+      const [c] = await m.query(
+        `SELECT c.*,p.base_unit_id,p.standard_cost FROM beverage_product_configs c JOIN products p ON p.id=c.product_id WHERE c.business_id=$1 AND c.product_id=$2 AND c.is_active=true`,
+        [b, d.productId],
+      );
+      if (!c || c.control_type !== 'POUR_CONTROLLED')
+        throw new BadRequestException(
+          'Pour-controlled configuration not found',
+        );
+      const location = d.stockLocationId ?? c.default_open_location_id;
+      if (!location)
+        throw new BadRequestException('Stock location is required');
+      const [bal] = await m.query(
+        `SELECT * FROM inventory_balances WHERE business_id=$1 AND branch_id=$2 AND stock_location_id=$3 AND product_id=$4 FOR UPDATE`,
+        [b, branch, location, d.productId],
+      );
+      if (!bal || Number(bal.available_quantity) < 1)
+        throw new ConflictException('Insufficient sealed beverage stock');
+      const [container] = await m.query(
+        `INSERT INTO open_beverage_containers(business_id,branch_id,stock_location_id,product_id,container_reference,opened_by,original_volume_ml,expected_remaining_volume_ml,last_measured_volume_ml,unit_cost_per_ml,original_cost,remaining_cost,batch_number) VALUES($1,$2,$3,$4,coalesce(nullif(trim($5),''),'BVG-'||upper(substr(gen_random_uuid()::text,1,8))),$6,$7,$7,$7,round($8::numeric/$7::numeric,6),$8,$8,$9) RETURNING *`,
+        [
+          b,
+          branch,
+          location,
+          d.productId,
+          d.containerReference,
+          u.sub,
+          c.container_volume,
+          bal.average_unit_cost,
+          d.batchNumber ?? null,
+        ],
+      );
+      await this.inventory.post(m, {
+        businessId: b,
+        branchId: branch,
+        stockLocationId: location,
+        productId: d.productId,
+        entryType: 'BEVERAGE_CONTAINER_OPENED',
+        documentType: 'BEVERAGE_CONTAINER',
+        documentId: container.id,
+        documentLineId: container.id,
+        documentNumber: container.container_reference,
+        postingDate: new Date(),
+        quantity: '-1',
+        unitCost: bal.average_unit_cost,
+        userId: u.sub,
+        batchNumber: d.batchNumber,
+      });
+      await this.audit.record(
+        {
+          businessId: b,
+          branchId: branch,
+          userId: u.sub,
+          action: 'BEVERAGE_CONTAINER_OPENED',
+          module: 'BEVERAGE_CONTROL',
+          entityType: 'open_beverage_container',
+          entityId: container.id,
+          eventCategory: 'TRANSACTION',
+        },
+        m,
+      );
+      return container;
+    });
+  }
+  async listOpen(b: string, branch: string | null) {
+    return this.db.query(
+      `SELECT o.*,p.sku,p.name product_name FROM open_beverage_containers o JOIN products p ON p.id=o.product_id WHERE o.business_id=$1 AND($2::uuid IS NULL OR o.branch_id=$2) ORDER BY o.opened_at`,
+      [b, branch],
+    );
+  }
+  async getOpen(b: string, id: string) {
+    const [r] = await this.db.query(
+      `SELECT * FROM open_beverage_containers WHERE business_id=$1 AND id=$2`,
+      [b, id],
+    );
+    if (!r) throw new NotFoundException('Open beverage container not found');
+    return r;
+  }
+  async measure(b: string, branch: string, u: AuthUser, id: string, d: any) {
+    return this.db.transaction(async (m) => {
+      const [o] = await m.query(
+        `SELECT o.*,c.measurement_method config_method,c.empty_container_weight,c.liquid_density_g_per_ml FROM open_beverage_containers o JOIN beverage_product_configs c ON c.product_id=o.product_id AND c.business_id=o.business_id WHERE o.business_id=$1 AND o.branch_id=$2 AND o.id=$3 AND o.status='OPEN' FOR UPDATE`,
+        [b, branch, id],
+      );
+      if (!o) throw new NotFoundException('Open container not found');
+      let volume: string;
+      if (d.measurementMethod === 'PERCENTAGE_ESTIMATE') {
+        if (!(
+          Number(d.measuredPercentage) >= 0 &&
+          Number(d.measuredPercentage) <= 100
+        ))
+          throw new BadRequestException('Percentage must be 0-100');
+        volume = `(${o.original_volume_ml}::numeric*${Number(d.measuredPercentage)}::numeric/100)`;
+      } else if (d.measurementMethod === 'WEIGHT_BASED') {
+        if (
+          o.liquid_density_g_per_ml === null ||
+          d.measuredWeight === undefined
+        )
+          throw new BadRequestException(
+            'Density and measured weight are required',
+          );
+        volume = `((${Number(d.measuredWeight)}::numeric-${o.empty_container_weight}::numeric)/${o.liquid_density_g_per_ml}::numeric)`;
+      } else volume = `${Number(d.actualVolumeMl)}::numeric`;
+      const [r] = await m.query(
+        `INSERT INTO beverage_container_measurements(business_id,branch_id,open_container_id,measurement_method,expected_volume_ml,measured_percentage,measured_weight,actual_volume_ml,variance_volume_ml,estimated_variance_cost,measured_by,notes) VALUES($1,$2,$3,$4::beverage_measurement_method,$5,$6,$7,${volume},${volume}-$5,round((${volume}-$5)*$10::numeric,2),$8,$9) RETURNING *`,
+        [
+          b,
+          branch,
+          id,
+          d.measurementMethod,
+          o.expected_remaining_volume_ml,
+          d.measuredPercentage ?? null,
+          d.measuredWeight ?? null,
+          u.sub,
+          d.notes ?? null,
+          o.unit_cost_per_ml,
+        ],
+      );
+      if (
+        Number(r.actual_volume_ml) < 0 ||
+        Number(r.actual_volume_ml) > Number(o.original_volume_ml)
+      )
+        throw new BadRequestException('Measured volume is outside valid range');
+      await m.query(
+        `UPDATE open_beverage_containers SET last_measured_volume_ml=$2,updated_at=now(),version=version+1 WHERE id=$1`,
+        [id, r.actual_volume_ml],
+      );
+      await this.audit.record(
+        {
+          businessId: b,
+          branchId: branch,
+          userId: u.sub,
+          action: 'BEVERAGE_CONTAINER_MEASURED',
+          module: 'BEVERAGE_CONTROL',
+          entityType: 'open_beverage_container',
+          entityId: id,
+          eventCategory: 'TRANSACTION',
+          newValues: { actualVolumeMl: r.actual_volume_ml },
+        },
+        m,
+      );
+      return r;
+    });
+  }
+  async consume(b: string, branch: string, u: AuthUser, d: any) {
+    if (Number(d.volumeMl) <= 0)
+      throw new BadRequestException('Positive volume is required');
+    return this.inventory.transaction(async (m) => {
+      let remaining = Number(d.volumeMl);
+      const bottles = await m.query(
+        `SELECT * FROM open_beverage_containers WHERE business_id=$1 AND branch_id=$2 AND product_id=$3 AND stock_location_id=$4 AND status='OPEN' ORDER BY opened_at FOR UPDATE`,
+        [b, branch, d.productId, d.stockLocationId],
+      );
+      if (!bottles.length)
+        throw new ConflictException('No open bottle available');
+      const result = [];
+      for (const o of bottles) {
+        if (remaining <= 0) break;
+        const take = Math.min(
+          remaining,
+          Number(o.expected_remaining_volume_ml),
+        );
+        if (take <= 0) continue;
+        const cost = (take * Number(o.unit_cost_per_ml)).toFixed(2);
+        const next = Number(o.expected_remaining_volume_ml) - take;
+        await m.query(
+          `UPDATE open_beverage_containers SET expected_remaining_volume_ml=$2,last_measured_volume_ml=least(last_measured_volume_ml,$2),remaining_cost=round($2::numeric*unit_cost_per_ml,2),status=CASE WHEN $2::numeric<=0.000001 THEN 'EMPTY'::open_container_status ELSE status END,updated_at=now(),version=version+1 WHERE id=$1`,
+          [o.id, next],
+        );
+        const [e] = await m.query(
+          `INSERT INTO beverage_consumption_entries(business_id,branch_id,stock_location_id,open_container_id,product_id,consumption_type,source_type,source_id,source_line_id,expected_volume_ml,actual_volume_ml,cost_amount,created_by) VALUES($1,$2,$3,$4,$5,$6::beverage_consumption_type,$7,$8,$9,$10,$10,$11,$12) RETURNING *`,
+          [
+            b,
+            branch,
+            d.stockLocationId,
+            o.id,
+            d.productId,
+            d.consumptionType ?? 'SALE',
+            d.sourceType ?? null,
+            d.sourceId ?? null,
+            d.sourceLineId ?? null,
+            take,
+            cost,
+            u.sub,
+          ],
+        );
+        result.push(e);
+        remaining -= take;
+      }
+      if (remaining > 0.000001)
+        throw new ConflictException('Insufficient open beverage volume');
+      return result;
+    });
+  }
+  async close(b: string, branch: string, u: AuthUser, id: string, d: any) {
+    if (!d.reason?.trim())
+      throw new BadRequestException('Close reason is required');
+    const r = await this.db.query(
+      `UPDATE open_beverage_containers SET status=$4::open_container_status,closed_at=now(),closed_by=$3,close_reason=$5,updated_at=now(),version=version+1 WHERE business_id=$1 AND branch_id=$2 AND id=$6 AND status='OPEN' RETURNING *`,
+      [b, branch, u.sub, d.status ?? 'CLOSED', d.reason, id],
+    );
+    if (!r[0])
+      throw new ConflictException('Only open containers can be closed');
+    await this.audit.record({
+      businessId: b,
+      branchId: branch,
+      userId: u.sub,
+      action: 'BEVERAGE_CONTAINER_CLOSED',
+      module: 'BEVERAGE_CONTROL',
+      entityType: 'open_beverage_container',
+      entityId: id,
+      eventCategory: 'TRANSACTION',
+      reason: d.reason,
+    });
+    return r[0];
+  }
+  consumption(b: string, branch: string | null) {
+    return this.db.query(
+      `SELECT * FROM beverage_consumption_entries WHERE business_id=$1 AND($2::uuid IS NULL OR branch_id=$2) ORDER BY consumed_at DESC LIMIT 200`,
+      [b, branch],
+    );
+  }
+  expected(b: string, branch: string, p: string, location: string) {
+    return this.db.query(
+      `SELECT product_id,stock_location_id,round(sum(expected_remaining_volume_ml),6) expected_volume_ml,round(sum(remaining_cost),2) expected_value FROM open_beverage_containers WHERE business_id=$1 AND branch_id=$2 AND product_id=$3 AND stock_location_id=$4 AND status='OPEN' GROUP BY product_id,stock_location_id`,
+      [b, branch, p, location],
+    );
+  }
+}

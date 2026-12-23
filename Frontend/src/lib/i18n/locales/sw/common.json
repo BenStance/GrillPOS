@@ -1,0 +1,50 @@
+{
+  "appName": "GrillQ",
+  "foundationReady": "Msingi wa mfumo uko tayari",
+  "login": "Ingia",
+  "logout": "Toka",
+  "email": "Barua pepe",
+  "password": "Nenosiri",
+  "continue": "Endelea",
+  "save": "Hifadhi",
+  "cancel": "Ghairi",
+  "close": "Funga",
+  "search": "Tafuta",
+  "loading": "Inapakia",
+  "error": "Hitilafu",
+  "success": "Imefanikiwa",
+  "warning": "Onyo",
+  "language": "Lugha",
+  "theme": "Mandhari",
+  "english": "Kiingereza",
+  "swahili": "Kiswahili",
+  "light": "Mwanga",
+  "dark": "Giza",
+  "system": "Mfumo",
+  "business": "Biashara",
+  "branch": "Tawi",
+  "settings": "Mipangilio",
+  "dashboard": "Dashibodi",
+  "goToDashboard": "Nenda kwenye Dashibodi",
+  "pos": {
+    "errors": {
+      "noBranch": "Chagua tawi",
+      "noBranchDesc": "Chagua tawi kabla ya kufungua sehemu ya mauzo."
+    }
+  },
+  "unauthorized": "Huna ruhusa",
+  "sessionExpired": "Kipindi kimekwisha",
+  "networkError": "Hitilafu ya mtandao",
+  "noData": "Hakuna data",
+  "saas": {
+    "awaitingTitle": "Usajili unakaguliwa",
+    "awaitingBody": "Biashara yako imesajiliwa. Msimamizi wa GrillQ anaikagua. Majaribio ya siku 14 yataanza baada ya kuidhinishwa.",
+    "checkStatus": "Kagua hali",
+    "signOut": "Toka",
+    "continueTitle": "Endelea na GrillQ",
+    "continueBody": "Chagua mpango na kipindi cha malipo kinachofaa biashara yako.",
+    "continuePayment": "Endelea kulipa",
+    "paymentTitle": "Wasilisha uthibitisho wa malipo",
+    "paymentBody": "Tumia akaunti iliyo hapa chini, kisha pakia risiti ya benki au uhamisho wa simu."
+  }
+}

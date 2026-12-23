@@ -1,0 +1,50 @@
+{
+  "appName": "GrillQ",
+  "foundationReady": "Frontend foundation ready",
+  "login": "Login",
+  "logout": "Logout",
+  "email": "Email",
+  "password": "Password",
+  "continue": "Continue",
+  "save": "Save",
+  "cancel": "Cancel",
+  "close": "Close",
+  "search": "Search",
+  "loading": "Loading",
+  "error": "Error",
+  "success": "Success",
+  "warning": "Warning",
+  "language": "Language",
+  "theme": "Theme",
+  "english": "English",
+  "swahili": "Swahili",
+  "light": "Light",
+  "dark": "Dark",
+  "system": "System",
+  "business": "Business",
+  "branch": "Branch",
+  "settings": "Settings",
+  "dashboard": "Dashboard",
+  "goToDashboard": "Go to Dashboard",
+  "pos": {
+    "errors": {
+      "noBranch": "Select a branch",
+      "noBranchDesc": "Choose a branch before opening the point of sale."
+    }
+  },
+  "unauthorized": "Unauthorized",
+  "sessionExpired": "Session expired",
+  "networkError": "Network error",
+  "noData": "No data available",
+  "saas": {
+    "awaitingTitle": "Registration under review",
+    "awaitingBody": "Your business was registered successfully. A GrillQ platform administrator is reviewing it. Your 14-day trial begins only after approval.",
+    "checkStatus": "Check status",
+    "signOut": "Sign out",
+    "continueTitle": "Continue with GrillQ",
+    "continueBody": "Choose the plan and billing period that fits your operation.",
+    "continuePayment": "Continue to payment",
+    "paymentTitle": "Submit payment proof",
+    "paymentBody": "Use an account below, then upload the bank or mobile transfer receipt."
+  }
+}

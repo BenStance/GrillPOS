@@ -1,0 +1,289 @@
+GRILLQ PLATFORM ADMIN — PAGE/API IMPLEMENTATION GUIDE
+=====================================================
+
+Generated for the current backend and frontend contract.
+
+BASE URL AND SECURITY
+---------------------
+Base URL is configured only in:
+  Frontend/src/app/config/environment.ts
+
+All client calls use:
+  Frontend/src/lib/api/client.ts
+
+The client automatically adds Authorization: Bearer <accessToken>, Accept-Language,
+X-Request-ID, a 30-second timeout, refresh-token retry, and the standard API envelope.
+Do not send businessId to platform dashboard endpoints. Platform routes require a JWT
+whose platformRole is PLATFORM_ADMIN plus the relevant platform.* permission.
+
+Every normal JSON response is wrapped as:
+  {
+    "success": true,
+    "data": <endpoint result>,
+    "meta": null
+  }
+
+React Query usage pattern (example only; the API files are ready but pages do not call them):
+  const result = useQuery({
+    queryKey: platformKeys.dashboard(),
+    queryFn: () => platformDashboardApi.summary({ period: "THIS_MONTH" }),
+  });
+  const dashboard = result.data?.data;
+
+Common dashboard query parameters:
+  period: TODAY | THIS_WEEK | THIS_MONTH | THIS_YEAR | CUSTOM
+  from, to: ISO date/time or YYYY-MM-DD; both required for CUSTOM
+  timezone: IANA name, default Africa/Dar_es_Salaam
+  groupBy: HOUR | DAY | WEEK | MONTH | YEAR (trend endpoints only)
+Maximum accepted range: 366 days. All currency amounts are numeric TZS values.
+
+1. DASHBOARD PAGE — /platform
+--------------------------------
+API file:
+  Frontend/src/features/platform/api/platform-dashboard.api.ts
+
+Calls:
+  platformDashboardApi.summary({ period, from, to, timezone })
+    GET /platform/dashboard/summary
+    Response data: { period, businesses, subscriptions, users, branches,
+      subscriptionRevenue: { value, previousValue, changeValue,
+      changePercentage, trend }, pendingActions }
+
+  platformDashboardApi.businessGrowth({ period, groupBy, timezone })
+    GET /platform/dashboard/business-growth
+    Response data: { labels: string[], datasets: [{ key, label, data:number[] }] }
+
+  platformDashboardApi.subscriptionDistribution()
+    GET /platform/dashboard/subscription-distribution
+    Response data: { total, items:[{ planId, code, label, value, percentage }],
+      billingCycles:{ monthly, annual } }
+
+  platformDashboardApi.subscriptionStatus()
+    GET /platform/dashboard/subscription-status
+    Response data: { total, items:[{ key, label, value, percentage }] }
+
+  platformDashboardApi.recentActivity({ period:"THIS_MONTH", limit:10 })
+    GET /platform/dashboard/recent-activity
+    Response data: { items:[{ id, action, entityType, entityId, outcome,
+      severity, createdAt, businessId, businessName }], limit }
+
+  platformDashboardApi.attentionItems()
+    GET /platform/dashboard/attention-items
+    Response data: { businessesPendingApproval, paymentsPendingApproval,
+      trialsExpiringSoon, subscriptionsExpiringSoon, failedNotifications }
+    Each section is { total:number, items:[] }.
+
+2. REVENUE ANALYSIS PAGE — /platform/revenue-analysis
+------------------------------------------------------
+API file:
+  Frontend/src/features/platform/api/platform-dashboard.api.ts
+
+Calls:
+  platformDashboardApi.revenueTrend({ period:"THIS_YEAR", groupBy:"MONTH" })
+    GET /platform/dashboard/revenue-trend
+    Response data: { currency:"TZS", recognitionRule, labels,
+      datasets:[{ key:"monthly"|"annual"|"total", label, data:number[] }] }
+
+  platformDashboardApi.revenueByPlan({ period, from, to, timezone })
+    GET /platform/dashboard/revenue-by-plan
+    Response data: { currency:"TZS", items:[{ planId, planName, revenue,
+      payments, percentage }] }
+
+Revenue rule: only APPROVED subscription payment submissions are counted, using
+reviewedAt as the recognition timestamp. Pending/rejected submissions are excluded.
+
+3. BUSINESS APPROVALS PAGE — /platform/businesses
+--------------------------------------------------
+API file:
+  Frontend/src/features/businesses/api/businesses.api.ts
+
+Calls:
+  businessesApi.platformBusinesses({ query:{ status, search, page, limit } })
+    GET /platform/businesses
+    Payload: none; query filters are optional.
+    Response data: paginated business rows with registration, owner, branch,
+      subscription and approval status information.
+
+  businessesApi.platformBusiness(businessId)
+    GET /platform/businesses/:id
+    Response data: full review-safe business registration record.
+
+  businessesApi.approveBusiness(businessId)
+    POST /platform/businesses/:id/approve
+    Payload: none.
+    Response data: approved business/subscription onboarding result.
+
+  businessesApi.rejectBusiness(businessId, reason)
+    POST /platform/businesses/:id/reject
+    Payload: { "reason":"Required rejection explanation" }
+    Response data: rejected business status and audit result.
+
+4. SUBSCRIPTIONS PAGE — /platform/subscription-payments
+------------------------------------------------------
+API file:
+  Frontend/src/features/subscriptions/api/subscriptions.api.ts
+
+Calls:
+  subscriptionsApi.platformPayments({ query:{ status, page, limit } })
+    GET /platform/subscription-payments
+    Response data: paginated payment submissions.
+
+  subscriptionsApi.platformPayment(id)
+    GET /platform/subscription-payments/:id
+    Response data: review record containing plan, business and payment fields.
+
+  subscriptionsApi.paymentProof(id)
+    GET /platform/subscription-payments/:id/proof
+    Response: Blob; create an object URL for controlled preview/download and revoke it.
+
+  subscriptionsApi.approvePayment(id)
+    POST /platform/subscription-payments/:id/approve
+    Payload: none. Response data: approved payment and activated subscription.
+
+  subscriptionsApi.rejectPayment(id, reason)
+    POST /platform/subscription-payments/:id/reject
+    Payload: { "reason":"Required rejection explanation" }
+    Response data: rejected payment status.
+
+5. USERS PAGE — /platform/users
+--------------------------------
+API file:
+  Frontend/src/features/platform/api/platform.api.ts
+
+Calls:
+  platformApi.users({ query:{ search, businessId, status, page, limit } })
+    GET /platform/users
+    status: ACTIVE | INACTIVE | ALL
+    Response data: { items:PlatformUser[], meta:{ page,limit,total,totalPages } }
+
+  platformApi.user(id)
+    GET /platform/users/:id
+    Response data: { id,firstName,lastName,email,phone,platformRole,isActive,
+      emailVerifiedAt,lastLoginAt,createdAt,businesses:[] }
+
+  platformApi.setUserStatus(id, isActive)
+    PATCH /platform/users/:id/status
+    Payload: { "isActive":true|false }
+    Response data: updated PlatformUser. The last active Platform Admin and the
+    only active owner of a business cannot be deactivated.
+
+6. ROLES PAGE — /platform/roles
+--------------------------------
+API file:
+  Frontend/src/features/platform/api/platform.api.ts
+
+Calls:
+  platformApi.roles()
+    GET /platform/roles
+    Response data: [{ id,businessId,businessName,code,name,description,
+      isSystemRole,isEditable,isActive,createdAt,updatedAt,
+      permissions:[{ id,code,name,module,scope,isActive }] }]
+    Returns the global platform role and all roles belonging to active businesses.
+
+  platformApi.role(id)
+    GET /platform/roles/:id
+    Response data: one role in the same shape.
+
+  platformApi.updateRole(id, payload)
+    PATCH /platform/roles/:id
+    Payload: { "name"?:string, "description"?:string|null }
+    Response data: updated role. Role code and active status remain protected.
+
+  platformApi.setRolePermissions(id, permissionIds)
+    PUT /platform/roles/:id/permissions
+    Payload: { "permissionIds":["<uuid>"] }
+    Response data: updated role with permissions. Global roles accept only active
+    PLATFORM permissions. Business roles accept only active BUSINESS/BRANCH
+    permissions. OWNER remains fixed to full tenant access, and core platform
+    role-management grants cannot be removed.
+
+Role changes use an explicit audited platform workflow. Each role retains its
+business ownership boundary even when managed by the Platform Admin.
+
+7. PERMISSIONS PAGE — /platform/permissions
+--------------------------------------------
+API file:
+  Frontend/src/features/platform/api/platform.api.ts
+
+Call:
+  platformApi.permissions()
+    GET /platform/permissions
+    Response data: [{ id,code,name,module,description,scope,isActive,createdAt }]
+    All PLATFORM, BUSINESS and BRANCH permissions are returned, including inactive
+    records, for platform catalogue oversight and filtering.
+
+8. AUDIT LOGS PAGE — /platform/audit-logs
+------------------------------------------
+API file:
+  Frontend/src/features/platform/api/platform.api.ts
+
+Calls:
+  platformApi.auditLogs({ query:{ search, action, businessId, userId, page, limit } })
+    GET /platform/audit-logs
+    Response data: { items:[{ id,businessId,businessName,userId,userName,action,
+      module,entityType,entityId,entityReference,eventCategory,outcome,severity,
+      reason,createdAt }], meta:{ page,limit,total,totalPages } }
+
+  platformApi.auditLog(id)
+    GET /platform/audit-logs/:id
+    Response data: the list fields plus oldValues,newValues,metadata,requestId,
+      correlationId. IP address, user agent, password/token/MFA data are not exposed.
+
+9. BROADCAST NOTIFICATION PAGE — /platform/notifications/broadcast
+------------------------------------------------------------------
+API file:
+  Frontend/src/features/platform/api/platform.api.ts
+
+Call:
+  platformApi.broadcast(payload)
+    POST /platform/notifications/broadcast
+    Payload: { title:string, message:string,
+      audience:"ALL_USERS"|"BUSINESS_OWNERS", businessIds?:string[],
+      actionUrl?:string }
+    Response data: { id:string, recipientCount:number }
+
+10. SETTINGS PAGE — /platform/settings
+---------------------------------------
+API file:
+  Frontend/src/features/subscriptions/api/subscriptions.api.ts
+
+Calls:
+  subscriptionsApi.plans()
+    GET /subscription-plans
+    Response data: [{ id,name,description,monthlyPrice,annualPrice,currency,
+      features,maximumBranches,maximumUsers }]
+
+  subscriptionsApi.platformBankAccounts()
+    GET /platform/bank-accounts
+    Response data: [{ id,bankName,accountName,accountNumber,branchName,currency,
+      instructions }]
+
+  subscriptionsApi.createBankAccount(payload)
+    POST /platform/bank-accounts
+    Payload: { bankName,accountName,accountNumber,branchName?,currency,instructions? }
+    Response data: saved bank account.
+
+  subscriptionsApi.updateBankAccount(id, payload)
+    PUT /platform/bank-accounts/:id
+    Payload/response: same bank account fields.
+
+  subscriptionsApi.setBankAccountStatus(id, isActive)
+    PATCH /platform/bank-accounts/:id/status
+    Payload: { "isActive":true|false }; response data: updated account.
+
+FRONTEND QUERY KEYS
+-------------------
+Platform keys:
+  Frontend/src/features/platform/api/platform.keys.ts
+Business dashboard keys:
+  Frontend/src/features/dashboard/api/dashboard.keys.ts
+
+After mutations, invalidate the relevant key, for example:
+  queryClient.invalidateQueries({ queryKey: platformKeys.all });
+
+ERROR HANDLING
+--------------
+The API client rejects with normalized ApiError:
+  { statusCode?, message, error?, path?, requestId?, fieldErrors? }
+Handle 403 as forbidden, 401 through the automatic refresh flow, and show requestId
+when reporting an unexpected server error.

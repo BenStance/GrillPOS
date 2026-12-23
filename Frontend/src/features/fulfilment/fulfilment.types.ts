@@ -1,0 +1,4 @@
+export type TicketStatus = "PENDING" | "ACCEPTED" | "PREPARING" | "READY" | "COMPLETED" | "CANCELLED";
+export type TicketFilterStatus = TicketStatus | "ACTIVE";
+export type TicketLine = { id: string; product_name?: string; item_name?: string; description?: string; quantity: number | string; notes?: string | null; status: TicketStatus; started_at?: string | null; ready_at?: string | null; completed_at?: string | null };
+export type OrderTicket = { id: string; ticket_number: string; status: TicketStatus; priority?: string; sent_at: string; accepted_at?: string | null; started_at?: string | null; ready_at?: string | null; completed_at?: string | null; tab_number?: string; table_code?: string | null; table_name?: string | null; station_type?: string; station_name?: string | null; total_count?: number; lines?: TicketLine[] };

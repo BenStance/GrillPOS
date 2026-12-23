@@ -1,0 +1,6 @@
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ImageIcon } from "lucide-react";
+import { productsApi } from "../api/products.api";
+import { productKeys } from "../api/products.keys";
+export function ProductImage({ productId, imageUrl, previewUrl, alt = "Product", className = "h-16 w-16" }: { productId?: string; imageUrl?: string | null; previewUrl?: string; alt?: string; className?: string }) { const query = useQuery({ queryKey: productKeys.image(productId, imageUrl), queryFn: ({ signal }) => productsApi.imageBlob(productId!, signal), enabled: !!productId && !!imageUrl, staleTime: 300_000 }); const [objectUrl, setObjectUrl] = useState<string>(); useEffect(() => { if (!query.data) { setObjectUrl(undefined); return; } const url = URL.createObjectURL(query.data); setObjectUrl(url); return () => URL.revokeObjectURL(url); }, [query.data]); const source = previewUrl ?? objectUrl; return <div className={`${className} flex items-center justify-center overflow-hidden bg-surface-secondary`}>{source ? <img src={source} alt={alt} className="h-full w-full object-cover" /> : <ImageIcon className="h-1/3 w-1/3 text-muted-foreground/40" />}</div>; }

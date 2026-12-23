@@ -1,0 +1,102 @@
+GRILLQ SAAS BUSINESS REGISTRATION, TRIAL AND SUBSCRIPTION REPORT
+Generated: 2026-09-08 (Africa/Dar_es_Salaam)
+
+IMPLEMENTED
+
+1. Public business registration
+- Public active-plan API and transactional business registration API.
+- Business, owner, main branch, default locations, OWNER role assignment,
+  pending subscription, default chart of accounts and audit record are created
+  atomically.
+- Passwords are Argon2 hashed; strong-password validation, normalized emails,
+  generic duplicate responses and endpoint throttling are enforced.
+- New businesses remain PENDING_APPROVAL and no trial dates are assigned.
+
+2. Approval and trial lifecycle
+- Platform-admin-only list, detail, approve and reject endpoints.
+- Approval uses a pessimistic transaction lock, checks trial_consumed and starts
+  exactly one 14-day trial at approval time.
+- Rejection requires a reason and does not consume or start a trial.
+- Business and subscription lifecycle enums, metadata and indexes are migrated.
+
+3. Subscription access enforcement
+- Authoritative business/subscription access-status endpoint.
+- TenantGuard and SubscriptionGuard reject non-approved, expired, suspended or
+  unpaid tenant access on the backend.
+- PlanFeatureGuard and @RequiresPlanFeature enforce plan flags on inventory,
+  sales/POS and reporting controllers.
+- Request-time expiry enforcement is supplemented by a 15-minute server-side
+  reconciliation cycle for trial and paid subscriptions.
+
+4. Payment proof workflow
+- Server-calculated TZS pricing for monthly/annual cycles; frontend amounts are
+  never trusted.
+- Payment eligibility, future date, duplicate pending submission and active
+  subscription checks.
+- JPG/PNG/PDF MIME allow-list, file-size limit, file-signature validation,
+  randomized storage keys, private upload directory and rejected-file cleanup.
+- Proof files are available only through a platform-admin-protected endpoint.
+- Platform-admin payment approval/rejection is transactional and audited.
+
+5. Audit and notifications
+- Registration, approval, rejection, trial activation, proof submission/view,
+  payment approval/rejection, subscription activation and expiry are audited.
+- In-app/email lifecycle notifications use deduplication keys.
+- Platform administrators are notified about registrations and payment proofs;
+  owners are notified about approval, rejection, payment decisions and expiry.
+- Upcoming and completed trial/subscription expiry notifications are reconciled
+  server-side.
+
+6. Frontend
+- Responsive themed routes: /register, /awaiting-approval,
+  /subscription-required and /subscription/payment-proof.
+- Platform review routes for businesses and subscription payments.
+- Registration wizard, plan/billing selection, bank instruction display,
+  protected proof viewer and status-aware redirects.
+- MFA login now selects the user's tenant context before guarded navigation.
+- ProtectedRoute checks authoritative backend access state; platform pages have
+  an additional PLATFORM_ADMIN role guard.
+- All API calls use the centralized Axios client and one configured base URL.
+
+7. API tooling
+- Postman collection:
+  postman/GrillQ-SaaS-Registration-Subscriptions.postman_collection.json
+- Shared environment extended with paymentSubmissionId,
+  platformBankAccountId and paymentProofPath.
+
+DATABASE
+
+- Migration 1700000008000-BusinessRegistrationSubscriptionFlow executed.
+- All 9 source migrations are applied.
+- Seed executed successfully.
+- Active plans verified:
+  Starter: TZS 35,000 monthly / TZS 350,000 annual.
+  Standard: TZS 75,000 monthly / TZS 750,000 annual.
+- Default chart verified: 39 accounts for the existing business.
+
+VERIFICATION
+
+- Backend production build: PASS.
+- Backend Jest: PASS (8 suites, 16 tests).
+- Frontend TypeScript: PASS.
+- Frontend Vitest: PASS (1 file, 1 test).
+- Frontend production build: PASS.
+- Runtime GET /api/subscription-plans/public: HTTP 200, 2 active plans.
+- Runtime unauthenticated GET /api/platform/bank-accounts: HTTP 401.
+- Runtime invalid POST /api/businesses/register: HTTP 400 validation response.
+
+REQUIRED ENVIRONMENT CONFIGURATION
+
+No real platform bank account was present in the environment, and financial
+details were intentionally not fabricated. Configure these values in Backend/.env
+and rerun npm run seed, or create the account through the protected platform API:
+
+PLATFORM_BANK_NAME
+PLATFORM_BANK_ACCOUNT_NAME
+PLATFORM_BANK_ACCOUNT_NUMBER
+PLATFORM_BANK_BRANCH
+PLATFORM_BANK_CURRENCY=TZS
+PLATFORM_BANK_INSTRUCTIONS
+
+Payment submission remains disabled in the frontend until at least one active,
+verified platform bank account is configured.

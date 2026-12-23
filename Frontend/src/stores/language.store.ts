@@ -1,0 +1,1 @@
+import {create} from 'zustand'; export const useLanguageStore=create<{language:'en'|'sw';setLanguage:(language:'en'|'sw')=>void}>(set=>({language:(localStorage.getItem('grillq:language') as 'en'|'sw')||'en',setLanguage:language=>{localStorage.setItem('grillq:language',language);set({language})}})); export const useStore=useLanguageStore;

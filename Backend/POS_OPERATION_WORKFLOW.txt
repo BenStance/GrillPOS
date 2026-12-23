@@ -1,0 +1,100 @@
+ARCHIVED PRE-RESET RECORD — 19 October 2026
+The business, orders, tabs and shifts described in the historical checks below
+were removed by the local database reset. Do not use the old IDs or counts for
+new tests. For fresh tests, use the newly seeded DEMO_LAKESIDE business and
+follow the general day-to-day order in steps 1–6. Its current ID can be read
+from the businesses table (code = DEMO_LAKESIDE).
+
+GRILLQ POS OPERATIONS — HISTORICAL BUSINESS 959c5833-badd-4f89-a994-04c5fb51bfe4
+Main Branch: 796cd092-0013-4d22-86d8-76c09fe089de
+Checked: 19 October 2026 (Africa/Dar_es_Salaam)
+
+THE CORRECT DAY-TO-DAY ORDER
+
+1. Select the intended branch, then open /shifts or /shifts/current. Open your own
+   shift and enter the cash physically in the drawer as Opening Cash. An existing
+   open shift should be used rather than opening a second one for the same user.
+
+2. Open /pos. Select the branch in the POS branch dialog. Select Dine In or the
+   appropriate takeaway/counter order type. For Dine In, select an available
+   table. Choose products and quantities, check the cart and prices, then press
+   Send to Kitchen. The backend creates/updates the order and sends separate
+   tickets to the assigned kitchen and bar preparation stations. Check for the
+   successful send confirmation before moving on.
+
+3. Kitchen staff open /fulfilment/kitchen (which also includes GRILL stations);
+   bar staff open /fulfilment/bar. Each station handles its assigned tickets.
+   For every ticket use the sequence
+   Accept Ticket -> Start Preparing -> Mark Ready -> Complete Handover.
+   Check item notes and quantities. Complete Handover is the final preparation
+   status, not a payment action. Do not mark an item ready or completed until
+   it really is. Ticket History is at /fulfilment/tickets.
+
+4. Receive payment in /pos or from the relevant order/tab action. Choose the
+   real payment method and enter any required reference. For cash, enter the
+   amount actually tendered and return the displayed change. For split payment,
+   record the actual amount for each method until balance due is zero. Do not
+   submit again after a success message; first check the order's payments.
+
+5. When the customer is leaving, open /pos/open-tabs. If a tab was explicitly
+   opened for later settlement, use Receive Payment until its balance is zero,
+   then Close Tab. Closing a fully paid tab releases its table, consumes reserved
+   stock and creates the official receipt. Never close a tab before it is fully
+   paid. Print the final receipt from the receipt view/page. For a direct POS
+   sale, confirm the paid tab is closed and has a receipt; payment alone does
+   not necessarily create a receipt.
+
+6. At the end of the shift, check /pos/open-tabs for outstanding balances and
+   /pos/orders for exceptions. Check kitchen/bar queues for unfinished tickets.
+   Then open /shifts/current (your shift) or /shifts (authorized managers/owners).
+   Select Close Shift, review the closing preview, and physically count cash.
+   Reconcile mobile-money, card and bank totals against their real statements.
+   Enter the actual counted amount for EVERY listed payment method, explain
+   differences in Closing Notes, and confirm Close Shift. Print/save the shift
+   summary. Expected values are not a substitute for actual counts.
+
+CURRENT BUSINESS CHECK (READ-ONLY VERIFICATION FOLLOWED BY GUARDED TEST-SHIFT CLEANUP)
+
+- Tabs: 29 CLOSED and 17 CANCELLED. No OPEN, PARTIALLY_PAID or PAID tabs.
+- Every CLOSED tab has zero balance due, a receipt (29 receipts), and tab
+  amount_paid agrees with its completed order payments. Nothing remains to
+  receive or close for existing tabs.
+- Orders retain operational statuses after tab closure: 22 SERVED, 4
+  IN_PREPARATION, 2 CONFIRMED and 1 SENT in CLOSED tabs; 14 VOIDED and 3 DRAFT
+  in CANCELLED tabs. An order status is not a payment status; check the tab's
+  balance and payments for settlement.
+- Tickets: 37 COMPLETED, 11 CANCELLED, and 5 PENDING. The pending tickets are
+  an operational exception on historical closed tabs. Investigate them in the
+  kitchen queue; do not mark them prepared merely to clear the screen. They are
+  GRILL tickets TKT-000039, TKT-000043, TKT-000046, TKT-000048 and TKT-000050.
+- Two historical test shifts were administratively CLOSED in the Main Branch,
+  preserving all payment records. Their closing cash counts and variances are
+  NULL (unverified), not zero. Expected amounts were calculated from records:
+    SFT-000005 (owner 23ycnsale@gmail.com): expected cash TZS 45,000
+      = opening float 1,000 + cash sales 43,000 + cash in 1,000.
+      Other expected method totals: Airtel Money 22,500; Bank Transfer 17,500;
+      Card 12,500; Mixx by Yas 7,500; M-Pesa 0.
+    SFT-000006 (cashier.959c5833@demo.grillq.local): expected cash TZS 10,000
+      = opening float 10,000; no payments or cash movements. All other payment
+      method totals are zero.
+
+TEST RESULT AND REMAINING EXCEPTIONS
+
+The database settlement checks above passed. The API server was not listening
+on 127.0.0.1:3000 when checked, so a new end-to-end API/browser sale was not
+run; doing that in this business would create additional real financial and
+inventory records. The two historical shifts were closed by a guarded,
+all-or-nothing administrative cleanup rather than by inventing counted cash.
+Their 12 existing payments (TZS 103,000) are intact; payment summaries have
+expected totals but no counted/variance values; audit events record the reason;
+no SHIFT_VARIANCE ledger entries were posted. The business now has zero open
+shifts. This is an unverified test close, not a reconciled physical count.
+
+The kitchen/grill queue change compiled and its focused unit test passed. A
+read-only database check using the updated station filter returned all five
+pending GRILL tickets. Restart the backend before checking Kitchen Display in
+the browser; the running process (if any) must load the updated code.
+
+For future real shifts, use the standard /shifts close action with physically
+counted cash and independently confirmed non-cash totals. Do not use the
+historical administrative cleanup as a normal cashier-closing procedure.

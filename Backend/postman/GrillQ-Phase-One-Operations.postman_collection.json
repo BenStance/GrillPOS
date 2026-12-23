@@ -1,0 +1,378 @@
+{
+  "info": {
+    "name": "GrillQ Phase One Operations",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "exec": [
+          "pm.test('Response is JSON', () => pm.response.to.be.json);",
+          "pm.test('No server error', () => pm.expect(pm.response.code).to.be.below(500));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentication Setup",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{platformAdminEmail}}\",\"password\":\"{{platformAdminPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j=pm.response.json(); const d=j.data||j; if(d.accessToken) pm.environment.set('accessToken',d.accessToken);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Suppliers",
+      "item": [
+        {
+          "name": "Create Supplier",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"code\":\"SUP001\",\"name\":\"Primary Supplier\"}"
+            },
+            "url": "{{baseUrl}}/suppliers"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j=pm.response.json(); pm.environment.set('supplierId',(j.data||j).id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Suppliers",
+          "request": { "method": "GET", "url": "{{baseUrl}}/suppliers" }
+        }
+      ]
+    },
+    {
+      "name": "Supplier Products",
+      "item": [
+        {
+          "name": "Link Product",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"productId\":\"{{productId}}\",\"purchaseUnitId\":\"{{unitId}}\",\"isPreferred\":true}"
+            },
+            "url": "{{baseUrl}}/suppliers/{{supplierId}}/products"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Purchase Orders",
+      "item": [
+        {
+          "name": "Create PO",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"branchId\":\"{{branchId}}\",\"supplierId\":\"{{supplierId}}\",\"documentNumber\":\"PO-001\",\"orderDate\":\"2026-09-01\",\"currencyCode\":\"TZS\",\"lines\":[{\"productId\":\"{{productId}}\",\"unitId\":\"{{unitId}}\",\"quantity\":10,\"unitCost\":1000}]}"
+            },
+            "url": "{{baseUrl}}/purchase-orders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j=pm.response.json(); const d=j.data||j; pm.environment.set('purchaseOrderId',d.id); if(d.lines&&d.lines[0]) pm.environment.set('purchaseOrderLineId',d.lines[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Open PO",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/purchase-orders/{{purchaseOrderId}}/open"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Goods Receipts",
+      "item": [
+        {
+          "name": "Create Receipt",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"branchId\":\"{{branchId}}\",\"supplierId\":\"{{supplierId}}\",\"purchaseOrderId\":\"{{purchaseOrderId}}\",\"stockLocationId\":\"{{mainStoreLocationId}}\",\"documentNumber\":\"GR-001\",\"receiptDate\":\"2026-09-01T10:00:00Z\",\"lines\":[{\"purchaseOrderLineId\":\"{{purchaseOrderLineId}}\",\"productId\":\"{{productId}}\",\"unitId\":\"{{unitId}}\",\"quantity\":10,\"unitCost\":1000}]}"
+            },
+            "url": "{{baseUrl}}/goods-receipts"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j=pm.response.json(); const d=j.data||j; pm.environment.set('goodsReceiptId',d.id); if(d.lines&&d.lines[0]) pm.environment.set('goodsReceiptLineId',d.lines[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Post Receipt",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/goods-receipts/{{goodsReceiptId}}/post"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inventory Balances",
+      "item": [
+        {
+          "name": "Product Balance",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/inventory/balances/{{productId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inventory Ledger",
+      "item": [
+        {
+          "name": "Ledger",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/inventory/ledger?productId={{productId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Menus",
+      "item": [
+        {
+          "name": "List Menus",
+          "request": { "method": "GET", "url": "{{baseUrl}}/menus" }
+        }
+      ]
+    },
+    {
+      "name": "Preparation Stations",
+      "item": [
+        {
+          "name": "List Stations",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/preparation-stations"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recipes",
+      "item": [
+        {
+          "name": "Recipe Cost",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/recipes/{{recipeId}}/cost"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customer Groups",
+      "item": [
+        {
+          "name": "List Seeded Groups",
+          "request": { "method": "GET", "url": "{{baseUrl}}/customer-groups" }
+        }
+      ]
+    },
+    {
+      "name": "Supplier Invoices",
+      "item": [
+        {
+          "name": "List Supplier Bills",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/supplier-invoices?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Create Supplier Bill",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"branchId\":\"{{branchId}}\",\"supplierId\":\"{{supplierId}}\",\"purchaseOrderId\":\"{{purchaseOrderId}}\",\"goodsReceiptId\":\"{{goodsReceiptId}}\",\"documentNumber\":\"INV-001\",\"invoiceDate\":\"2026-09-18\",\"dueDate\":\"2026-10-18\",\"lines\":[{\"goodsReceiptLineId\":\"{{goodsReceiptLineId}}\",\"productId\":\"{{productId}}\",\"unitId\":\"{{unitId}}\",\"quantity\":10,\"unitCost\":1000,\"taxRate\":0}]}"
+            },
+            "url": "{{baseUrl}}/supplier-invoices"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const d=pm.response.json().data; pm.environment.set('supplierInvoiceId',d.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Post Supplier Bill",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/supplier-invoices/{{supplierInvoiceId}}/post"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Purchase Returns",
+      "item": [
+        {
+          "name": "List Purchase Returns",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/purchase-returns?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Create Purchase Return",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"branchId\":\"{{branchId}}\",\"supplierId\":\"{{supplierId}}\",\"goodsReceiptId\":\"{{goodsReceiptId}}\",\"stockLocationId\":\"{{mainStoreLocationId}}\",\"documentNumber\":\"PR-001\",\"returnDate\":\"2026-09-18\",\"reason\":\"Damaged on delivery\",\"lines\":[{\"goodsReceiptLineId\":\"{{goodsReceiptLineId}}\",\"quantity\":1}]}"
+            },
+            "url": "{{baseUrl}}/purchase-returns"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const d=pm.response.json().data; pm.environment.set('purchaseReturnId',d.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Post Purchase Return",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/purchase-returns/{{purchaseReturnId}}/post"
+          }
+        },
+        {
+          "name": "Get Purchase Return",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/purchase-returns/{{purchaseReturnId}}"
+          }
+        }
+      ]
+    },
+    { "name": "Stock Requisitions", "item": [] },
+    { "name": "Stock Transfers", "item": [] },
+    { "name": "Stock Adjustments", "item": [] },
+    { "name": "Stock Counts", "item": [] },
+    {
+      "name": "Security Tests",
+      "item": [
+        {
+          "name": "Missing JWT is rejected",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/suppliers"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Unauthorized',()=>pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    { "name": "Tenant Isolation Tests", "item": [] },
+    {
+      "name": "Posting Idempotency Tests",
+      "item": [
+        {
+          "name": "Repost Receipt Safely",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/goods-receipts/{{goodsReceiptId}}/post"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('No duplicate posting',()=>pm.expect(pm.response.code).to.be.oneOf([200,201,409]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

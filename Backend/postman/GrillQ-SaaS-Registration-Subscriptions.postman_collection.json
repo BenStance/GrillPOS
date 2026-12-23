@@ -1,0 +1,79 @@
+{
+  "info": {
+    "_postman_id": "2e9f313d-5d31-46d3-b841-5ea13aadb76c",
+    "name": "GrillQ SaaS Registration and Subscriptions",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+  "item": [
+    {
+      "name": "Public Registration",
+      "item": [
+        { "name": "Public plans", "auth": { "type": "noauth" }, "request": { "method": "GET", "url": "{{baseUrl}}/subscription-plans/public" } },
+        {
+          "name": "Register business",
+          "auth": { "type": "noauth" },
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"business\": {\n    \"name\": \"Demo Grill\",\n    \"email\": \"demo@grillq.co.tz\",\n    \"phone\": \"+255700000001\",\n    \"address\": \"Dar es Salaam\",\n    \"country\": \"Tanzania\"\n  },\n  \"owner\": {\n    \"firstName\": \"Demo\",\n    \"lastName\": \"Owner\",\n    \"email\": \"demo.owner@grillq.co.tz\",\n    \"phone\": \"+255700000002\",\n    \"password\": \"ChangeMe#123\"\n  },\n  \"subscription\": {\n    \"planId\": \"{{planId}}\",\n    \"billingCycle\": \"MONTHLY\"\n  }\n}" },
+            "url": "{{baseUrl}}/businesses/register"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["const json = pm.response.json();", "if (json.data?.businessId) pm.environment.set('businessId', json.data.businessId);", "pm.test('Registration accepted', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Business Access",
+      "item": [
+        { "name": "My access status", "request": { "method": "GET", "url": "{{baseUrl}}/businesses/me/access-status" } },
+        { "name": "My subscription", "request": { "method": "GET", "url": "{{baseUrl}}/subscriptions/me" } },
+        { "name": "Bank payment instructions", "request": { "method": "GET", "url": "{{baseUrl}}/subscriptions/bank-accounts" } },
+        { "name": "Latest payment submission", "request": { "method": "GET", "url": "{{baseUrl}}/subscriptions/payment-submissions/me/latest" } },
+        {
+          "name": "Submit payment proof",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Idempotency-Key", "value": "{{$guid}}" }],
+            "body": { "mode": "formdata", "formdata": [
+              { "key": "planId", "value": "{{planId}}", "type": "text" },
+              { "key": "billingCycle", "value": "MONTHLY", "type": "text" },
+              { "key": "paymentReference", "value": "BANK-REFERENCE-001", "type": "text" },
+              { "key": "paymentDate", "value": "{{$isoTimestamp}}", "type": "text" },
+              { "key": "proof", "src": "{{paymentProofPath}}", "type": "file" }
+            ]},
+            "url": "{{baseUrl}}/subscriptions/payment-submissions"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["const json = pm.response.json();", "if (json.data?.id) pm.environment.set('paymentSubmissionId', json.data.id);"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Platform Business Approval",
+      "item": [
+        { "name": "List businesses", "request": { "method": "GET", "url": "{{baseUrl}}/platform/businesses?status=PENDING_APPROVAL" } },
+        { "name": "Review business", "request": { "method": "GET", "url": "{{baseUrl}}/platform/businesses/{{businessId}}" } },
+        { "name": "Approve business and trial", "request": { "method": "POST", "url": "{{baseUrl}}/platform/businesses/{{businessId}}/approve" } },
+        { "name": "Reject business", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"reason\":\"Registration details could not be verified.\"}" }, "url": "{{baseUrl}}/platform/businesses/{{businessId}}/reject" } }
+      ]
+    },
+    {
+      "name": "Platform Payment Approval",
+      "item": [
+        { "name": "Pending payments", "request": { "method": "GET", "url": "{{baseUrl}}/platform/subscription-payments?status=PENDING_APPROVAL" } },
+        { "name": "Payment detail", "request": { "method": "GET", "url": "{{baseUrl}}/platform/subscription-payments/{{paymentSubmissionId}}" } },
+        { "name": "Protected proof", "request": { "method": "GET", "url": "{{baseUrl}}/platform/subscription-payments/{{paymentSubmissionId}}/proof" } },
+        { "name": "Approve payment", "request": { "method": "POST", "url": "{{baseUrl}}/platform/subscription-payments/{{paymentSubmissionId}}/approve" } },
+        { "name": "Reject payment", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"reason\":\"The payment proof is unreadable.\"}" }, "url": "{{baseUrl}}/platform/subscription-payments/{{paymentSubmissionId}}/reject" } }
+      ]
+    },
+    {
+      "name": "Platform Bank Accounts",
+      "item": [
+        { "name": "List all", "request": { "method": "GET", "url": "{{baseUrl}}/platform/bank-accounts" } },
+        { "name": "Create", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"bankName\":\"Configure Bank\",\"accountName\":\"GrillQ\",\"accountNumber\":\"CONFIGURE-ME\",\"currency\":\"TZS\",\"instructions\":\"Replace with verified production banking data.\"}" }, "url": "{{baseUrl}}/platform/bank-accounts" } },
+        { "name": "Disable", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"isActive\":false}" }, "url": "{{baseUrl}}/platform/bank-accounts/{{platformBankAccountId}}/status" } }
+      ]
+    }
+  ]
+}

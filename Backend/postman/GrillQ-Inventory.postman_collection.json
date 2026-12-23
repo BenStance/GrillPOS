@@ -1,0 +1,40 @@
+{
+  "info": {
+    "name": "GrillQ Inventory",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+  "item": [
+    {
+      "name": "Balances and Ledger",
+      "item": [
+        { "name": "Stock Balances", "request": { "method": "GET", "url": "{{baseUrl}}/inventory/balances?branchId={{branchId}}&page=1&limit=20" } },
+        { "name": "Stock Ledger", "request": { "method": "GET", "url": "{{baseUrl}}/inventory/ledger?branchId={{branchId}}&page=1&limit=20" } }
+      ]
+    },
+    {
+      "name": "Adjustments",
+      "item": [
+        { "name": "List", "request": { "method": "GET", "url": "{{baseUrl}}/inventory/adjustments?page=1&limit=20" } },
+        { "name": "Create Draft", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Idempotency-Key", "value": "{{$guid}}" }], "body": { "mode": "raw", "raw": "{\n  \"stockLocationId\": \"{{stockLocationId}}\",\n  \"reason\": \"Opening balance correction\",\n  \"lines\": [{ \"productId\": \"{{productId}}\", \"unitId\": \"{{unitId}}\", \"quantity\": 1 }]\n}" }, "url": "{{baseUrl}}/inventory/adjustments" } },
+        { "name": "Post", "request": { "method": "POST", "header": [{ "key": "Idempotency-Key", "value": "{{$guid}}" }], "url": "{{baseUrl}}/inventory/adjustments/{{documentId}}/post" } }
+      ]
+    },
+    {
+      "name": "Transfers",
+      "item": [
+        { "name": "Create Draft", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Idempotency-Key", "value": "{{$guid}}" }], "body": { "mode": "raw", "raw": "{\n  \"sourceLocationId\": \"{{stockLocationId}}\",\n  \"destinationLocationId\": \"{{destinationLocationId}}\",\n  \"lines\": [{ \"productId\": \"{{productId}}\", \"unitId\": \"{{unitId}}\", \"quantity\": 1 }]\n}" }, "url": "{{baseUrl}}/inventory/transfers" } },
+        { "name": "Dispatch", "request": { "method": "POST", "header": [{ "key": "Idempotency-Key", "value": "{{$guid}}" }], "url": "{{baseUrl}}/inventory/transfers/{{documentId}}/dispatch" } },
+        { "name": "Receive", "request": { "method": "POST", "header": [{ "key": "Idempotency-Key", "value": "{{$guid}}" }], "url": "{{baseUrl}}/inventory/transfers/{{documentId}}/receive" } }
+      ]
+    },
+    {
+      "name": "Counts and Requisitions",
+      "item": [
+        { "name": "Create Count", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"stockLocationId\": \"{{stockLocationId}}\", \"notes\": \"Monthly physical count\" }" }, "url": "{{baseUrl}}/inventory/stock-counts" } },
+        { "name": "Save Count Lines", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"lines\": [{ \"lineId\": \"{{lineId}}\", \"countedQuantity\": 0 }] }" }, "url": "{{baseUrl}}/inventory/stock-counts/{{documentId}}/lines" } },
+        { "name": "Create Requisition", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"requestingLocationId\": \"{{destinationLocationId}}\",\n  \"supplyingLocationId\": \"{{stockLocationId}}\",\n  \"reason\": \"Bar replenishment\",\n  \"lines\": [{ \"productId\": \"{{productId}}\", \"unitId\": \"{{unitId}}\", \"quantity\": 1 }]\n}" }, "url": "{{baseUrl}}/inventory/requisitions" } }
+      ]
+    }
+  ]
+}

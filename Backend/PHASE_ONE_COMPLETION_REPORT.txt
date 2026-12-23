@@ -1,0 +1,127 @@
+GRILLQ PHASE ONE COMPLETION AND VERIFICATION REPORT
+Generated: 2026-09-01 (Africa/Dar_es_Salaam)
+
+OVERALL RESULT
+--------------
+The Phase One completion work for immutable audit logging and basic reporting is
+implemented, migrated, seeded, compiled, and locally verified. The application
+starts successfully and the health endpoint reports that PostgreSQL is up.
+
+The repository cannot yet be truthfully certified as a fully completed Phase One
+release. The configured development database contains no business, branch, or
+product fixture data, so the required end-to-end restaurant workflow and
+representative performance/load tests could not be executed. In addition, the
+inventory and purchasing completion subdirectories for requisitions, transfers,
+adjustments, stock counts, supplier invoices, and purchase returns contain no
+implementation files, and the notifications directory is empty. Reports that
+depend on those absent transaction tables therefore return an empty result or an
+explicit zero rather than invented data.
+
+IMPLEMENTED IN THIS COMPLETION
+------------------------------
+1. Audit log schema expanded with module, reference, category, outcome, severity,
+   metadata, reason, request ID, correlation ID, IP address, and user agent.
+2. Audit records are append-only. PostgreSQL rejects UPDATE and DELETE operations.
+3. Recursive audit sanitization removes passwords, tokens, OTPs, cookies,
+   authorization values, and API-key-like secrets and bounds payload size/depth.
+4. Request and correlation UUIDs propagate through AsyncLocalStorage and every
+   HTTP response includes X-Request-ID.
+5. Tenant-isolated audit APIs:
+   GET /api/audit-logs
+   GET /api/audit-logs/:id
+   GET /api/audit-logs/entity/:entityType/:entityId
+6. Sensitive before/after/metadata values require the dedicated permission.
+7. Transactional audit events added to sales, payments, tabs, receipts and
+   reprints, purchasing goods-receipt posting, cashier shifts, cash movements,
+   expenses, and fulfilment completion/cancellation. Existing authentication,
+   tenant, settings, role, tax, stock-location, and subscription audit hooks remain.
+8. Twenty-seven reporting routes implemented for sales, purchases, inventory,
+   expenses, shifts, and profitability.
+9. Report access is tenant/selected-branch scoped, permission guarded, date-range
+   limited to 366 days, paginated where applicable, and returned with TZS,
+   Africa/Dar_es_Salaam, filters, and generation-time metadata.
+10. Historical receipt lines and inventory ledger costs are used instead of
+    current selling prices for sales/profit calculations.
+11. Eleven reporting indexes added for common branch/date/document access paths.
+12. Four audit and seven reporting permissions seeded idempotently.
+13. Completion Postman collection added with all audit and reporting endpoints.
+
+DATABASE VERIFICATION
+---------------------
+Applied migrations: 5
+Pending migrations: 0
+Audit permissions: 4
+Reporting permissions: 7
+Reporting indexes: 11
+Append-only audit trigger: present
+Configured fixture counts: businesses=0, branches=0, products=0
+Audit append-only mutation smoke test: PASS
+All report SQL execution smoke tests against PostgreSQL: PASS (24 service paths,
+including the variants backing all 27 report routes)
+
+AUTOMATED TEST OUTPUT
+---------------------
+npm run build: PASS
+npm run lint: PASS
+npm test -- --runInBand: PASS
+  Test suites: 8 passed, 8 total
+  Tests: 17 passed, 17 total
+npm run test:e2e -- --runInBand: PASS
+  Test suites: 1 passed, 1 total
+  Tests: 2 passed, 2 total
+  Coverage: live database health and anonymous audit-access rejection
+Postman JSON parse validation: PASS
+Development seed run twice/idempotency check: PASS
+
+LIVE HTTP VERIFICATION
+----------------------
+GET http://127.0.0.1:3002/api/health: HTTP 200
+Response database state: up
+X-Request-ID response header: present and UUID formatted
+GET /api/audit-logs without bearer token: HTTP 401
+
+SECURITY AND ACCOUNTING CHECKS
+------------------------------
+- JWT, tenant, subscription, and permission guards protect audit/reports.
+- Caller-supplied branch IDs outside selected branch context are rejected.
+- Cost and profitability reports require inventory-cost permissions.
+- Date ranges are bounded to protect the database from unrestricted scans.
+- Monetary aggregation is performed by PostgreSQL NUMERIC arithmetic.
+- Audit entries for financial/operational changes are saved using the same
+  EntityManager transaction where the surrounding service supports transactions.
+- No secrets are stored in the Postman environment or this report.
+
+POSTMAN ARTIFACTS
+-----------------
+postman/GrillQ-Phase-One-Completion.postman_collection.json
+postman/GrillQ-Local.postman_environment.json
+
+The earlier Core, Operations, Sales Operations, and Users/Settings/Catalogue
+collections were preserved. Import all collections with the Local environment for
+the complete currently implemented API surface.
+
+REMAINING ACCEPTANCE GAPS
+-------------------------
+1. Provision an isolated TEST_DB with at least two tenants, multiple branches,
+   users/roles, products, recipes, stock, suppliers, and payment methods.
+2. Implement the missing inventory requisition, transfer, adjustment, and stock
+   count APIs/tables if they remain in the final Phase One scope.
+3. Implement supplier invoice and purchase return APIs/tables if they remain in
+   the final Phase One scope. Until then, the purchasing summary reports these
+   values as zero and does not fabricate them.
+4. Implement the in-app notification module or formally remove it from Phase One;
+   email infrastructure exists, but an empty notification directory is not a
+   complete notification feature.
+5. Execute the write-up's complete E2E happy paths, negative/security matrix,
+   concurrency tests, reconciliation checks, and representative EXPLAIN ANALYZE
+   performance tests on that isolated fixture database.
+6. Add report export endpoints only if explicitly required; the delivered scope is
+   read-only JSON reporting.
+
+RELEASE DECISION
+----------------
+Audit and reporting completion: PASS for implementation and smoke verification.
+Full Phase One production acceptance: NOT YET CERTIFIED because the fixture-driven
+workflow, concurrency, performance, and the missing operational modules above have
+not been completed or verified. This status deliberately follows the write-up's
+instruction not to claim completion when critical workflows are absent.

@@ -1,0 +1,152 @@
+{
+  "info": {
+    "name": "GrillQ Phase Two Final - Accounting, GL, Reporting and Multi-Branch",
+    "description": "Final Phase Two API smoke collection. Requires GrillQ Local environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Accounting",
+      "item": [
+        {
+          "name": "Accounts",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/accounting/accounts"
+          }
+        },
+        {
+          "name": "Fiscal years",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/accounting/fiscal-years"
+          }
+        },
+        {
+          "name": "Periods",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/accounting/periods"
+          }
+        },
+        {
+          "name": "Transactions",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/accounting/transactions"
+          }
+        },
+        {
+          "name": "Trial balance",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/accounting/trial-balance?dateFrom=2026-01-01&dateTo=2026-12-31"
+          }
+        },
+        {
+          "name": "Income statement",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/accounting/income-statement?dateFrom=2026-01-01&dateTo=2026-12-31"
+          }
+        },
+        {
+          "name": "Balance sheet",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/accounting/balance-sheet?asOf=2026-12-31"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advanced Reports",
+      "item": [
+        {
+          "name": "Dashboard",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advanced-reports/dashboard"
+          }
+        },
+        {
+          "name": "Sales",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advanced-reports/sales"
+          }
+        },
+        {
+          "name": "Branch comparison",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advanced-reports/branches/compare"
+          }
+        },
+        {
+          "name": "Inventory",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advanced-reports/inventory"
+          }
+        },
+        {
+          "name": "Waste",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advanced-reports/waste?dateFrom=2026-01-01&dateTo=2026-12-31"
+          }
+        },
+        {
+          "name": "Production yield",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/reports/production/yield?dateFrom=2026-01-01&dateTo=2026-12-31&page=1&pageSize=20"
+          }
+        },
+        {
+          "name": "Recipe cost",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/reports/recipes/cost?page=1&pageSize=20"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Multi Branch",
+      "item": [
+        {
+          "name": "Groups",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/multi-branch/groups"
+          }
+        },
+        {
+          "name": "Create group",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"code\":\"DAR\",\"name\":\"Dar es Salaam branches\"}"
+            },
+            "url": "{{baseUrl}}/multi-branch/groups"
+          }
+        },
+        {
+          "name": "Branch policies",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/multi-branch/branches/{{branchId}}/policies"
+          }
+        }
+      ]
+    }
+  ]
+}

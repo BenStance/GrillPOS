@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.json","compilerOptions":{"rootDir":".","module":"CommonJS","moduleResolution":"node","declaration":false,"incremental":false,"isolatedModules":false,"types":["jest","node"]},"include":["src/**/*.ts","test/**/*.ts"]}

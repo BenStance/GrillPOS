@@ -1,0 +1,31 @@
+{
+  "info": { "name": "GrillQ Dashboards", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+  "variable": [{ "key": "baseUrl", "value": "http://127.0.0.1:3000/api" }, { "key": "branchId", "value": "" }],
+  "item": [
+    { "name": "Platform Dashboard", "item": [
+      { "name": "Summary", "request": { "method": "GET", "url": "{{baseUrl}}/platform/dashboard/summary?period=THIS_MONTH&timezone=Africa/Dar_es_Salaam" } },
+      { "name": "Revenue Trend", "request": { "method": "GET", "url": "{{baseUrl}}/platform/dashboard/revenue-trend?period=THIS_YEAR&groupBy=MONTH&timezone=Africa/Dar_es_Salaam" } },
+      { "name": "Business Growth", "request": { "method": "GET", "url": "{{baseUrl}}/platform/dashboard/business-growth?period=THIS_YEAR&groupBy=MONTH" } },
+      { "name": "Subscription Distribution", "request": { "method": "GET", "url": "{{baseUrl}}/platform/dashboard/subscription-distribution" } },
+      { "name": "Subscription Status", "request": { "method": "GET", "url": "{{baseUrl}}/platform/dashboard/subscription-status" } },
+      { "name": "Revenue by Plan", "request": { "method": "GET", "url": "{{baseUrl}}/platform/dashboard/revenue-by-plan?period=THIS_YEAR" } },
+      { "name": "Recent Activity", "request": { "method": "GET", "url": "{{baseUrl}}/platform/dashboard/recent-activity?period=THIS_MONTH&limit=10" } },
+      { "name": "Attention Items", "request": { "method": "GET", "url": "{{baseUrl}}/platform/dashboard/attention-items" } }
+    ] },
+    { "name": "Business Dashboard", "item": [
+      { "name": "Summary", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/summary?period=TODAY&branchId={{branchId}}" } },
+      { "name": "Sales Trend", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/sales-trend?period=THIS_MONTH&groupBy=DAY" } },
+      { "name": "Sales by Category", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/sales-by-category?period=THIS_MONTH" } },
+      { "name": "Top Selling Items", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/top-selling-items?period=THIS_MONTH&limit=10&sortBy=REVENUE" } },
+      { "name": "Payment Methods", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/payment-methods?period=THIS_MONTH" } },
+      { "name": "Expenses Trend", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/expenses-trend?period=THIS_MONTH&groupBy=DAY" } },
+      { "name": "Expenses by Category", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/expenses-by-category?period=THIS_MONTH" } },
+      { "name": "Profitability Trend", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/profitability-trend?period=THIS_MONTH&groupBy=DAY" } },
+      { "name": "Inventory Overview", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/inventory-overview" } },
+      { "name": "Branch Performance", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/branch-performance?period=THIS_MONTH" } },
+      { "name": "Shift Summary", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/shift-summary?period=THIS_MONTH" } },
+      { "name": "Attention Items", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/attention-items" } }
+    ] }
+  ]
+}

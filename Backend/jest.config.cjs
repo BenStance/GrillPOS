@@ -1,0 +1,1 @@
+module.exports={moduleFileExtensions:['js','json','ts'],rootDir:'.',testRegex:'src/.*\\.spec\\.ts$',transform:{'^.+\\.ts$':['ts-jest',{tsconfig:'tsconfig.spec.json'}]},moduleNameMapper:{'^(\\.{1,2}/.*)\\.js$':'$1'},coverageDirectory:'coverage',testEnvironment:'node'};

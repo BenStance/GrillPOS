@@ -1,0 +1,2 @@
+import { Card } from "@/components/ui/Card";
+export function SubscriptionStatusCard({ plan, status, daysRemaining }: { plan?: string; status?: string; daysRemaining?: number }) { return <Card padding="md"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Subscription</p><p className="mt-2 font-bold text-foreground">{plan ?? "—"}</p><p className="mt-1 text-xs text-muted-foreground">{status ?? "No active subscription"}{daysRemaining !== undefined ? ` · ${daysRemaining} days remaining` : ""}</p></Card>; }

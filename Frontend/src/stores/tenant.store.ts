@@ -1,0 +1,1 @@
+import {create} from 'zustand'; export type TenantContext={businessId:string|null;branchId:string|null;setContext:(context:Partial<TenantContext>)=>void}; export const useTenantStore=create<TenantContext>(set=>({businessId:null,branchId:null,setContext:context=>set(context)}));

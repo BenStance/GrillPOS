@@ -1,0 +1,1 @@
+import {create} from 'zustand'; export const usePosStore=create<{activeTabId:string|null;setActiveTab:(id:string|null)=>void}>(set=>({activeTabId:null,setActiveTab:activeTabId=>set({activeTabId})})); export const usePOSStore = usePosStore;

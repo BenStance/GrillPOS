@@ -1,0 +1,159 @@
+{
+  "info": {
+    "name": "GrillQ Phase One Core",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run Login, copy the six-digit OTP from Gmail into mfaOtp, then run Verify MFA. Secrets are intentionally excluded."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "exec": [
+          "pm.test('Standard response',()=>pm.expect(pm.response.json()).to.have.property('success'));"
+        ],
+        "type": "text/javascript"
+      }
+    }
+  ],
+  "item": [
+    { "name": "Platform Administrator Authentication", "item": [] },
+    {
+      "name": "Authentication and MFA",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{ownerEmail}}\",\"password\":\"{{ownerPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j=pm.response.json(); if(j.data?.challengeToken) pm.environment.set('mfaChallengeToken',j.data.challengeToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify MFA",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"challengeToken\":\"{{mfaChallengeToken}}\",\"otp\":\"{{mfaOtp}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/mfa/verify"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j=pm.response.json().data; pm.environment.set('accessToken',j.accessToken); pm.environment.set('refreshToken',j.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profile",
+          "request": { "method": "GET", "url": "{{baseUrl}}/auth/profile" }
+        },
+        {
+          "name": "Refresh",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"refreshToken\":\"{{refreshToken}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/refresh"
+          }
+        }
+      ]
+    },
+    { "name": "Account Activation", "item": [
+      { "name": "Activate account", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"token\":\"{{activationToken}}\",\"password\":\"ChangeMe123!\"}" }, "url": "{{baseUrl}}/auth/activate-account" } },
+      { "name": "Resend activation", "request": { "method": "POST", "url": "{{baseUrl}}/businesses/{{businessId}}/users/{{userId}}/resend-activation" } }
+    ] },
+    { "name": "Businesses and Onboarding", "item": [
+      { "name": "Register business (pending approval)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"business\": {\"name\": \"Sample Grill\", \"code\": \"SAMPLE_GRILL\", \"currencyCode\": \"TZS\", \"timezone\": \"Africa/Dar_es_Salaam\"},\n  \"owner\": {\"firstName\": \"Business\", \"lastName\": \"Owner\", \"email\": \"owner@example.com\"},\n  \"branch\": {\"code\": \"MAIN\", \"name\": \"Main Branch\"},\n  \"subscription\": {\"planId\": \"{{planId}}\", \"startTrial\": true}\n}" }, "url": "{{baseUrl}}/businesses/register" } },
+      { "name": "Admin onboard business", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"business\":{\"name\":\"Sample Grill\",\"code\":\"SAMPLE_GRILL\"},\"owner\":{\"firstName\":\"Business\",\"lastName\":\"Owner\",\"email\":\"owner@example.com\"},\"branch\":{\"code\":\"MAIN\",\"name\":\"Main Branch\"},\"subscription\":{\"planId\":\"{{planId}}\",\"startTrial\":true}}" }, "url": "{{baseUrl}}/businesses/onboard" } },
+      { "name": "List businesses", "request": { "method": "GET", "url": "{{baseUrl}}/businesses" } },
+      { "name": "Current business", "request": { "method": "GET", "url": "{{baseUrl}}/businesses/current" } },
+      { "name": "Approve business", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"status\":\"ACTIVE\"}" }, "url": "{{baseUrl}}/businesses/{{businessId}}/status" } },
+      { "name": "Suspend or reject business", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"status\":\"SUSPENDED\"}" }, "url": "{{baseUrl}}/businesses/{{businessId}}/status" } }
+    ] },
+    { "name": "Business Memberships", "item": [
+      { "name": "List members", "request": { "method": "GET", "url": "{{baseUrl}}/businesses/{{businessId}}/users" } },
+      { "name": "Invite member", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"firstName\":\"Staff\",\"lastName\":\"Member\",\"email\":\"staff@example.com\"}" }, "url": "{{baseUrl}}/businesses/{{businessId}}/users" } },
+      { "name": "Activate/deactivate member", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"isActive\":true}" }, "url": "{{baseUrl}}/businesses/{{businessId}}/users/{{userId}}/status" } }
+    ] },
+    {
+      "name": "Subscription Plans",
+      "item": [
+        {
+          "name": "List Plans",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/subscription-plans"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Subscriptions",
+      "item": [
+        {
+          "name": "Current Subscription",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/subscriptions/current"
+          }
+        }
+      ]
+    },
+    { "name": "Subscription Payments", "item": [] },
+    {
+      "name": "Branches",
+      "item": [
+        {
+          "name": "List Branches",
+          "request": { "method": "GET", "url": "{{baseUrl}}/branches" }
+        }
+      ]
+    },
+    {
+      "name": "Stock Locations",
+      "item": [
+        {
+          "name": "List Branch Locations",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/branches/{{branchId}}/stock-locations"
+          }
+        }
+      ]
+    },
+    { "name": "Tenant Isolation Tests", "item": [] },
+    { "name": "Authentication Security Tests", "item": [] },
+    { "name": "Subscription Access Tests", "item": [] }
+  ]
+}

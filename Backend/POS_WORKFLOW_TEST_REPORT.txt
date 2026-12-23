@@ -1,0 +1,84 @@
+GRILLQ POS WORKFLOW TEST REPORT
+===============================
+
+ARCHIVED: This report predates the 19 October 2026 local database reset.
+Its business, branch and transaction IDs no longer exist. It is not a result
+for the current seeded database; rerun the workflow test for new results.
+
+Test date: 16 September 2026
+Business ID: 959c5833-badd-4f89-a994-04c5fb51bfe4
+Business: Arons Pub
+Branch ID: 796cd092-0013-4d22-86d8-76c09fe089de
+Result: PASS
+
+Test environment
+----------------
+- Isolated backend URL: http://127.0.0.1:3001/api
+- Database: configured local PostgreSQL database
+- Seed command: npm run seed:pos-workflow
+- Test command: npm run test:pos-workflow
+- Backend build: PASS
+
+Verified workflow
+-----------------
+01. Open shift: PASS (SFT-000002)
+02. Enter opening float: PASS
+03. Open POS: PASS
+04. Select branch: PASS
+05. Select order type: PASS
+06. Select a table: PASS (12 seeded tables available)
+07. Add products: PASS (8 menu items available)
+08. Send order: PASS (ORD-000012)
+09. Verify kitchen and bar tickets: PASS (2 station tickets)
+10. Update preparation status: PASS (all tickets completed)
+11. Receive full cash payment: PASS
+12. Calculate change: PASS (TZS 1,500)
+13. Print receipt: PASS (RCP-000005)
+14. Process split payment: PASS (cash and M-Pesa)
+15. Open and settle a tab: PASS (ORD-000014)
+16. Apply permitted discount: PASS (5%)
+17. Request approval for excessive discount: PASS
+    Approval request: b053fa19-b15b-4f2b-adec-7af4a9f15bfa
+18. Void an unpaid order: PASS (ORD-000017)
+19. Prevent unauthorized void: PASS (HTTP 403 for limited role)
+20. Verify inventory consumption: PASS
+21. Record cash movement: PASS (TZS 5,000 cash-in)
+22. Close shift: PASS
+23. Verify expected and declared differences: PASS (cash variance TZS 0)
+24. Confirm tenant and branch isolation: PASS (foreign branch HTTP 403)
+25. Confirm repeated requests do not duplicate transactions: PASS
+    - Repeated order send retained two original tickets.
+    - Repeated payment retained one payment transaction.
+
+Corrections verified by this test
+---------------------------------
+- POS table lookup no longer fails because of the invalid active-tab alias.
+- Table occupancy recognizes all active tab states.
+- Multi-statement prepared queries were split into PostgreSQL-safe operations.
+- Fulfilment ticket status SQL is valid.
+- Inventory arithmetic uses explicit numeric parameter casts.
+- Excessive discounts create approval requests and require override permission.
+- Unauthorized order voids are rejected.
+- A missing cashier shift number sequence is initialized safely.
+- Shift cash summaries include opening float, cash receipts and cash movements.
+- Unhandled backend errors are logged with their server-side stack while clients
+  continue receiving a safe generic response.
+
+Seeded POS data
+---------------
+- 12 service tables
+- Bar, kitchen and grill preparation stations
+- 8 stocked menu products with prices
+- Retail price list, VAT rate, units and categories
+- Sales, receipt, ticket, tab and cashier shift number sequences
+- Discount approval workflow
+- Limited POS test user for authorization verification
+
+Notes
+-----
+- HTTP 409 from POST /api/shifts/open is expected when that user already has an
+  open shift. The POS should retrieve /api/shifts/current and reuse the open
+  shift instead of creating another one.
+- The branch 865d1d5f-2434-4e8d-aacb-6a2395c90d5d belongs to another tenant.
+  The branch used for the requested business is
+  796cd092-0013-4d22-86d8-76c09fe089de.

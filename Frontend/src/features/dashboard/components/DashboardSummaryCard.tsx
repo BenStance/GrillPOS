@@ -1,0 +1,2 @@
+import { Card } from "@/components/ui/Card";
+export function DashboardSummaryCard({ label, value, detail }: { label: string; value: string | number; detail?: string }) { return <Card padding="md"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-bold text-foreground">{value}</p>{detail && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}</Card>; }

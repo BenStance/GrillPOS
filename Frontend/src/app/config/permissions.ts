@@ -1,0 +1,16 @@
+export const permissions = {
+  dashboard: "dashboard.view",
+  accounting: "accounting.view",
+  sales: "sales.orders.view",
+  inventory: "inventory.view",
+  platformDashboard: "platform.dashboard.view",
+  platformBusinesses: "platform.businesses.manage",
+  platformUsersView: "platform.users.view",
+  platformUsersManage: "platform.users.manage",
+  platformSubscriptions: "platform.subscriptions.manage",
+  platformSettings: "platform.settings.manage",
+  platformBroadcast: "platform.notifications.broadcast",
+  platformRolesView: "platform.roles.view",
+  platformPermissionsView: "platform.permissions.view",
+  platformAuditView: "platform.audit.view",
+} as const;

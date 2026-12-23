@@ -1,0 +1,87 @@
+{
+  "info": {
+    "name": "GrillQ Phase One Completion - Audit and Reporting",
+    "description": "Completion APIs. Import with GrillQ Local. Existing Core, Operations, Sales Operations, and Users/Settings/Catalogue collections remain the executable coverage for earlier modules.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+  "event": [{
+    "listen": "test",
+    "script": { "type": "text/javascript", "exec": [
+      "pm.test('Secure response headers are present', () => pm.expect(pm.response.headers.has('X-Request-ID')).to.be.true);",
+      "pm.test('Request completed without a server error', () => pm.expect(pm.response.code).to.be.below(500));"
+    ] }
+  }],
+  "variable": [
+    { "key": "dateFrom", "value": "2026-09-01T00:00:00.000Z" },
+    { "key": "dateTo", "value": "2026-09-02T00:00:00.000Z" },
+    { "key": "auditLogId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Audit Logs",
+      "item": [
+        { "name": "List Audit Logs", "request": { "method": "GET", "url": "{{baseUrl}}/audit-logs?dateFrom={{dateFrom}}&dateTo={{dateTo}}&page=1&limit=20" } },
+        { "name": "Get Audit Log", "request": { "method": "GET", "url": "{{baseUrl}}/audit-logs/{{auditLogId}}" } },
+        { "name": "Entity Audit History", "request": { "method": "GET", "url": "{{baseUrl}}/audit-logs/entity/receipt/{{receiptId}}?page=1&limit=20" } }
+      ]
+    },
+    {
+      "name": "Reports - Sales",
+      "item": [
+        { "name": "Sales Summary", "request": { "method": "GET", "url": "{{baseUrl}}/reports/sales/summary?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } },
+        { "name": "Sales By Period", "request": { "method": "GET", "url": "{{baseUrl}}/reports/sales/by-period?dateFrom={{dateFrom}}&dateTo={{dateTo}}&groupBy=DAY" } },
+        { "name": "Sales By Product", "request": { "method": "GET", "url": "{{baseUrl}}/reports/sales/by-product?dateFrom={{dateFrom}}&dateTo={{dateTo}}&page=1&pageSize=20" } },
+        { "name": "Sales By Category", "request": { "method": "GET", "url": "{{baseUrl}}/reports/sales/by-category?dateFrom={{dateFrom}}&dateTo={{dateTo}}&page=1&pageSize=20" } },
+        { "name": "Sales By Payment Method", "request": { "method": "GET", "url": "{{baseUrl}}/reports/sales/by-payment-method?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } },
+        { "name": "Sales By User", "request": { "method": "GET", "url": "{{baseUrl}}/reports/sales/by-user?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } }
+      ]
+    },
+    {
+      "name": "Reports - Purchases",
+      "item": [
+        { "name": "Purchases Summary", "request": { "method": "GET", "url": "{{baseUrl}}/reports/purchases/summary?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } },
+        { "name": "Purchases By Supplier", "request": { "method": "GET", "url": "{{baseUrl}}/reports/purchases/by-supplier?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } },
+        { "name": "Purchases By Product", "request": { "method": "GET", "url": "{{baseUrl}}/reports/purchases/by-product?dateFrom={{dateFrom}}&dateTo={{dateTo}}&page=1&pageSize=20" } },
+        { "name": "Outstanding Purchase Orders", "request": { "method": "GET", "url": "{{baseUrl}}/reports/purchases/outstanding-orders?page=1&pageSize=20" } }
+      ]
+    },
+    {
+      "name": "Reports - Inventory",
+      "item": [
+        { "name": "Inventory Valuation", "request": { "method": "GET", "url": "{{baseUrl}}/reports/inventory/valuation?page=1&pageSize=20" } },
+        { "name": "Inventory Movements", "request": { "method": "GET", "url": "{{baseUrl}}/reports/inventory/movements?dateFrom={{dateFrom}}&dateTo={{dateTo}}&page=1&pageSize=20" } },
+        { "name": "Low Stock", "request": { "method": "GET", "url": "{{baseUrl}}/reports/inventory/low-stock?page=1&pageSize=20" } },
+        { "name": "Stock Count Variance", "request": { "method": "GET", "url": "{{baseUrl}}/reports/inventory/count-variance?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } },
+        { "name": "Stock Adjustments", "request": { "method": "GET", "url": "{{baseUrl}}/reports/inventory/adjustments?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } },
+        { "name": "Inventory Consistency", "request": { "method": "GET", "url": "{{baseUrl}}/reports/inventory/consistency" } }
+      ]
+    },
+    {
+      "name": "Reports - Expenses",
+      "item": [
+        { "name": "Expenses Summary", "request": { "method": "GET", "url": "{{baseUrl}}/reports/expenses/summary?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } },
+        { "name": "Expenses By Category", "request": { "method": "GET", "url": "{{baseUrl}}/reports/expenses/by-category?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } },
+        { "name": "Expenses By Branch", "request": { "method": "GET", "url": "{{baseUrl}}/reports/expenses/by-branch?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } },
+        { "name": "Expense Details", "request": { "method": "GET", "url": "{{baseUrl}}/reports/expenses/details?dateFrom={{dateFrom}}&dateTo={{dateTo}}&page=1&pageSize=20" } }
+      ]
+    },
+    {
+      "name": "Reports - Shifts",
+      "item": [
+        { "name": "Shift Summary", "request": { "method": "GET", "url": "{{baseUrl}}/reports/shifts/summary?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } },
+        { "name": "Payment Reconciliation", "request": { "method": "GET", "url": "{{baseUrl}}/reports/shifts/payment-reconciliation?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } },
+        { "name": "Cash Movements", "request": { "method": "GET", "url": "{{baseUrl}}/reports/shifts/cash-movements?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } }
+      ]
+    },
+    {
+      "name": "Reports - Profitability",
+      "item": [
+        { "name": "Profitability Summary", "request": { "method": "GET", "url": "{{baseUrl}}/reports/profitability/summary?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } },
+        { "name": "Profitability By Product", "request": { "method": "GET", "url": "{{baseUrl}}/reports/profitability/by-product?dateFrom={{dateFrom}}&dateTo={{dateTo}}&page=1&pageSize=20" } },
+        { "name": "Profitability By Category", "request": { "method": "GET", "url": "{{baseUrl}}/reports/profitability/by-category?dateFrom={{dateFrom}}&dateTo={{dateTo}}&page=1&pageSize=20" } },
+        { "name": "Profitability By Branch", "request": { "method": "GET", "url": "{{baseUrl}}/reports/profitability/by-branch?dateFrom={{dateFrom}}&dateTo={{dateTo}}" } }
+      ]
+    }
+  ]
+}

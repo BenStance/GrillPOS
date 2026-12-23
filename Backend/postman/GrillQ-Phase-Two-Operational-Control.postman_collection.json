@@ -1,0 +1,65 @@
+{
+  "info": {
+    "name": "GrillQ Phase Two - Operational Control and Production",
+    "description": "Approval Workflows, Controlled Consumption, Production and Meat Processing. Requires GrillQ Local environment and a selected tenant/branch context.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+  "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('No server error', () => pm.expect(pm.response.code).to.be.below(500));", "pm.test('Request ID is returned', () => pm.expect(pm.response.headers.has('X-Request-ID')).to.be.true);"] } }],
+  "item": [
+    { "name": "Approval Workflows", "item": [
+      { "name": "List workflows", "request": { "method": "GET", "url": "{{baseUrl}}/approval-workflows" } },
+      { "name": "Create workflow", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"code\": \"LOSS_MANAGER\",\n  \"name\": \"Loss manager approval\",\n  \"documentType\": \"CONTROLLED_CONSUMPTION\",\n  \"triggerType\": \"AMOUNT_THRESHOLD\",\n  \"thresholdAmount\": 50000,\n  \"steps\": [{\"stepNumber\":1,\"name\":\"Manager\",\"approverType\":\"PERMISSION\",\"requiredPermission\":\"approvals.approve\"}]\n}" }, "url": "{{baseUrl}}/approval-workflows" } },
+      { "name": "Get workflow", "request": { "method": "GET", "url": "{{baseUrl}}/approval-workflows/{{workflowId}}" } },
+      { "name": "Activate or deactivate workflow", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"isActive\":true}" }, "url": "{{baseUrl}}/approval-workflows/{{workflowId}}/status" } }
+    ] },
+    { "name": "Approval Processing", "item": [
+      { "name": "List approvals", "request": { "method": "GET", "url": "{{baseUrl}}/approvals" } },
+      { "name": "Pending approvals", "request": { "method": "GET", "url": "{{baseUrl}}/approvals/pending" } },
+      { "name": "Approval detail", "request": { "method": "GET", "url": "{{baseUrl}}/approvals/{{approvalRequestId}}" } },
+      { "name": "Approve", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"comments\":\"Checked and approved\"}" }, "url": "{{baseUrl}}/approvals/{{approvalRequestId}}/approve" } },
+      { "name": "Reject", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"comments\":\"Please correct quantity\"}" }, "url": "{{baseUrl}}/approvals/{{approvalRequestId}}/reject" } },
+      { "name": "Return", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"comments\":\"Attach supporting note\"}" }, "url": "{{baseUrl}}/approvals/{{approvalRequestId}}/return" } },
+      { "name": "Submit purchase order", "request": { "method": "POST", "url": "{{baseUrl}}/purchase-orders/{{purchaseOrderId}}/submit-for-approval" } },
+      { "name": "Submit stock adjustment", "request": { "method": "POST", "url": "{{baseUrl}}/stock-adjustments/{{stockAdjustmentId}}/submit-for-approval" } },
+      { "name": "Submit expense", "request": { "method": "POST", "url": "{{baseUrl}}/expenses/{{expenseId}}/submit-for-approval" } }
+    ] },
+    { "name": "Controlled Consumption", "item": [
+      { "name": "List reasons", "request": { "method": "GET", "url": "{{baseUrl}}/controlled-consumption-reasons" } },
+      { "name": "Create reason", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"code\":\"BROKEN_BOTTLE\",\"name\":\"Broken bottle\",\"consumptionType\":\"BREAKAGE\"}" }, "url": "{{baseUrl}}/controlled-consumption-reasons" } },
+      { "name": "List documents", "request": { "method": "GET", "url": "{{baseUrl}}/controlled-consumptions" } },
+      { "name": "Create document", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"documentNumber\":\"LOSS-000001\",\"stockLocationId\":\"{{stockLocationId}}\",\"reasonId\":\"{{controlledReasonId}}\",\"lines\":[{\"productId\":\"{{productId}}\",\"unitId\":\"{{unitId}}\",\"quantity\":1}]}" }, "url": "{{baseUrl}}/controlled-consumptions" } },
+      { "name": "Get document", "request": { "method": "GET", "url": "{{baseUrl}}/controlled-consumptions/{{controlledConsumptionId}}" } },
+      { "name": "Submit document", "request": { "method": "POST", "url": "{{baseUrl}}/controlled-consumptions/{{controlledConsumptionId}}/submit-for-approval" } },
+      { "name": "Post document", "request": { "method": "POST", "url": "{{baseUrl}}/controlled-consumptions/{{controlledConsumptionId}}/post" } },
+      { "name": "Cancel document", "request": { "method": "POST", "url": "{{baseUrl}}/controlled-consumptions/{{controlledConsumptionId}}/cancel" } }
+    ] },
+    { "name": "Production", "item": [
+      { "name": "List formulations", "request": { "method": "GET", "url": "{{baseUrl}}/production-formulations" } },
+      { "name": "Create formulation", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"code\":\"SAUCE-001\",\"name\":\"House sauce\",\"outputProductId\":\"{{productId}}\",\"outputUnitId\":\"{{unitId}}\",\"standardOutputQuantity\":10,\"inputs\":[],\"outputs\":[{\"productId\":\"{{productId}}\",\"unitId\":\"{{unitId}}\",\"expectedQuantity\":10,\"outputType\":\"PRIMARY\",\"costAllocationPercentage\":100}]}" }, "url": "{{baseUrl}}/production-formulations" } },
+      { "name": "Get formulation", "request": { "method": "GET", "url": "{{baseUrl}}/production-formulations/{{formulationId}}" } },
+      { "name": "Create production order", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"documentNumber\":\"PROD-000001\",\"formulationId\":\"{{formulationId}}\",\"inputLocationId\":\"{{stockLocationId}}\",\"outputLocationId\":\"{{stockLocationId}}\",\"plannedOutputQuantity\":10}" }, "url": "{{baseUrl}}/production-orders" } },
+      { "name": "List production orders", "request": { "method": "GET", "url": "{{baseUrl}}/production-orders" } },
+      { "name": "Get production order", "request": { "method": "GET", "url": "{{baseUrl}}/production-orders/{{productionOrderId}}" } },
+      { "name": "Plan", "request": { "method": "POST", "url": "{{baseUrl}}/production-orders/{{productionOrderId}}/plan" } },
+      { "name": "Release", "request": { "method": "POST", "url": "{{baseUrl}}/production-orders/{{productionOrderId}}/release" } },
+      { "name": "Start", "request": { "method": "POST", "url": "{{baseUrl}}/production-orders/{{productionOrderId}}/start" } },
+      { "name": "Record actuals", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": "{{baseUrl}}/production-orders/{{productionOrderId}}/actuals" } },
+      { "name": "Complete", "request": { "method": "POST", "url": "{{baseUrl}}/production-orders/{{productionOrderId}}/complete" } },
+      { "name": "Submit for approval", "request": { "method": "POST", "url": "{{baseUrl}}/production-orders/{{productionOrderId}}/submit-for-approval" } },
+      { "name": "Post", "request": { "method": "POST", "url": "{{baseUrl}}/production-orders/{{productionOrderId}}/post" } },
+      { "name": "Yield", "request": { "method": "GET", "url": "{{baseUrl}}/production-orders/{{productionOrderId}}/yield" } },
+      { "name": "Cost", "request": { "method": "GET", "url": "{{baseUrl}}/production-orders/{{productionOrderId}}/cost" } }
+    ] },
+    { "name": "Meat Processing", "item": [
+      { "name": "List output classifications", "request": { "method": "GET", "url": "{{baseUrl}}/meat-output-classifications" } },
+      { "name": "Create output classification", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"code\":\"GOAT_MEAT\",\"name\":\"Goat meat\",\"outputClass\":\"SALEABLE_CUT\",\"isSaleable\":true}" }, "url": "{{baseUrl}}/meat-output-classifications" } },
+      { "name": "Details", "request": { "method": "GET", "url": "{{baseUrl}}/meat-processing/{{productionOrderId}}" } },
+      { "name": "Save details", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"animalType\":\"GOAT\",\"sourceType\":\"CARCASS\",\"inputWeight\":20,\"inspectedWeight\":20}" }, "url": "{{baseUrl}}/meat-processing/{{productionOrderId}}/details" } },
+      { "name": "Inspection", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"status\":\"PASSED\",\"notes\":\"Passed inspection\"}" }, "url": "{{baseUrl}}/meat-processing/{{productionOrderId}}/inspection" } },
+      { "name": "Mass balance", "request": { "method": "GET", "url": "{{baseUrl}}/meat-processing/{{productionOrderId}}/mass-balance" } },
+      { "name": "Yield", "request": { "method": "GET", "url": "{{baseUrl}}/meat-processing/{{productionOrderId}}/yield" } },
+      { "name": "Cost", "request": { "method": "GET", "url": "{{baseUrl}}/meat-processing/{{productionOrderId}}/cost" } }
+    ] }
+  ]
+}

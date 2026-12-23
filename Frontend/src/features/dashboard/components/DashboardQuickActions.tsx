@@ -1,0 +1,2 @@
+import { Link } from "react-router-dom";
+export function DashboardQuickActions() { return <div className="flex flex-wrap gap-2"><Link to="/pos" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Open POS</Link><Link to="/inventory/stock" className="rounded-lg border border-border px-4 py-2 text-sm font-semibold">View stock</Link><Link to="/shifts/current" className="rounded-lg border border-border px-4 py-2 text-sm font-semibold">Current shift</Link></div>; }

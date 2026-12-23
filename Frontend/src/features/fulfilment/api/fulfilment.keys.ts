@@ -1,0 +1,1 @@
+export const fulfilmentKeys = { all: ["fulfilment"] as const, tickets: (filters: unknown) => ["fulfilment", "tickets", filters] as const, ticket: (id: string) => ["fulfilment", "ticket", id] as const };

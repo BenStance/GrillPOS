@@ -1,0 +1,172 @@
+GRILLQ PHASE TWO IMPLEMENTATION REPORT
+Generated: 2026-09-02 (Africa/Dar_es_Salaam)
+
+SCOPE DELIVERED
+---------------
+Implemented the four requested Phase Two operational modules:
+
+1. Approval Workflows and Maker-Checker processing
+2. Loss and Controlled Consumption
+3. Production Management
+4. Meat Processing extensions over Production Orders
+
+The modules are registered in AppModule and use the existing JWT, tenant,
+subscription, branch context, permission, audit and inventory posting services.
+
+DATABASE
+--------
+Migration: 1700000005000-PhaseTwoOperationalControl
+Result: applied successfully; no pending migrations after verification.
+
+New approval tables:
+- approval_workflows
+- approval_workflow_steps
+- approval_requests
+- approval_actions (append-only trigger)
+
+New controlled-consumption tables:
+- controlled_consumption_reasons
+- controlled_consumptions
+- controlled_consumption_lines
+
+New production tables:
+- production_formulations
+- production_formulation_inputs
+- production_formulation_outputs
+- production_orders
+- production_order_inputs
+- production_order_outputs
+- production_losses
+- production_inventory_reservations
+
+New meat tables:
+- meat_processing_details
+- meat_output_classifications
+
+Stock adjustment header/line tables were added to support source-document approval
+integration. Purchase orders and expenses received approval status/reference
+columns. Inventory ledger entry types now include controlled consumption,
+production consumption and production output.
+
+APPROVAL LOGIC
+--------------
+- Branch-specific active workflows take precedence over business workflows.
+- Priority and threshold matching are evaluated by the resolver query.
+- Steps are sequential and enforce minimum approvals.
+- Role, user and permission approvers are checked against the authenticated
+  business membership.
+- Maker-checker prevents the submitter approving their own request unless the
+  configured step explicitly allows it.
+- Duplicate active requests for one business/document are prevented by a partial
+  unique index.
+- Rejection/return requires comments.
+- Approval actions are append-only and source approval status is updated for
+  purchase orders, expenses, stock adjustments, controlled consumption and
+  production orders.
+- All approval mutations are transactional and audited.
+
+CONTROLLED CONSUMPTION
+----------------------
+- Reasons support wastage, breakage, spillage, spoilage, expiry, staff meals,
+  complimentary items, promotion and preparation loss.
+- Server calculates base quantity, average unit cost and total cost.
+- Posted documents are immutable.
+- Posting requires approval (or an approval-not-required path), locks inventory,
+  writes CONTROLLED_CONSUMPTION ledger entries and updates balances atomically.
+- Negative stock remains governed by the existing InventoryPostingService policy.
+
+PRODUCTION
+----------
+- Formulations contain versioned input/output snapshots and cost allocations.
+- Orders support draft, planned, released, in-progress, completed, approval,
+  posting and cancellation states.
+- Release locks balances and creates reservations.
+- Cancellation releases reservations; posting consumes them and decrements the
+  reserved balance.
+- Actual inputs/outputs are recorded before completion.
+- Posting consumes inputs and creates outputs atomically through the existing
+  inventory posting service. Ledger idempotency prevents duplicate document lines.
+- Input costs are allocated to outputs using configured percentages, with safe
+  zero-output handling.
+
+MEAT PROCESSING
+---------------
+- Uses production_orders.production_type = MEAT_PROCESSING; no second inventory
+  system was introduced.
+- Supports animal/source details, inspection, output classifications, mass
+  balance, usable yield and cost views.
+- Mass balance reports accepted input, recorded mass, variance and tolerance.
+- Yield counts only outputs marked saleable.
+- Inspection, output and processing events are audited.
+
+SECURITY AND PERFORMANCE
+------------------------
+- All new controllers use JWT, tenant, subscription and permission guards.
+- IDs are UUID-validated at route boundaries and business/branch predicates are
+  applied to database operations.
+- Request identities are taken from JWT context; client-supplied actor IDs are not
+  trusted.
+- Inventory rows are locked in deterministic product order during release/posting.
+- Ledger entries are never exposed as direct create/update APIs.
+- List endpoints cap result sets and avoid loading detail lines/actions in lists.
+- New scope/status/document indexes support the principal queue and posting paths.
+
+PERMISSIONS SEEDED
+------------------
+Approval configuration/processing, controlled-consumption reasons/documents,
+production formulations/orders/costs and meat processing/classification
+permissions were added to the idempotent seed. Default loss reasons and meat
+output classifications are seeded per business.
+
+API SURFACE
+-----------
+Approval: /api/approval-workflows, /api/approvals, plus source submission routes
+for purchase orders, stock adjustments and expenses.
+Controlled consumption: /api/controlled-consumption-reasons and
+/api/controlled-consumptions.
+Production: /api/production-formulations and /api/production-orders, including
+planning, release, actuals, completion, approval, posting, cost and yield.
+Meat: /api/meat-output-classifications and /api/meat-processing.
+
+POSTMAN
+-------
+postman/GrillQ-Phase-Two-Operational-Control.postman_collection.json
+postman/GrillQ-Local.postman_environment.json
+
+VERIFICATION
+------------
+npm run build: PASS
+npm run lint: PASS
+npm test -- --runInBand: PASS (8 suites, 17 tests)
+npm run test:e2e -- --runInBand: PASS (2 tests)
+npm run migration:run: PASS (no pending migrations after apply)
+npm run seed: PASS
+Postman collection/environment JSON validation: PASS
+Live application startup: PASS
+GET /api/health: HTTP 200, database up
+Unauthenticated approval and production endpoints: HTTP 401
+Swagger route: HTTP 200
+
+KNOWN LIMITATIONS / FOLLOW-UP
+-----------------------------
+- The configured development database has no business/branch/product fixtures;
+  full fixture-driven restaurant E2E and concurrency/load testing still require
+  a dedicated TEST_DB and representative data.
+- Approval source handlers for sales discounts/voids are intentionally prepared
+  for a later dependency because those source records currently have no pending
+  request model in the Phase One schema.
+- Attachment storage for controlled consumption was not added because the current
+  project has no reusable attachment subsystem; no large files are stored in DB.
+- Business-specific meat weight tolerance is seeded as a configurable setting;
+  the current mass-balance response uses a conservative default until that setting
+  is read by a dedicated settings adapter.
+- External notifications, accounting and advanced reporting remain out of scope,
+  as required by the Phase Two write-up.
+FINAL ACCOUNTING SEED AND INTEGRATION ADDENDUM
+-----------------------------------------------
+The simplified default Chart of Accounts (1000–6900) is now seeded idempotently
+per business with the agreed normal balances, heading/control restrictions and
+parent hierarchy. AccountingService is the centralized balanced posting path;
+it enforces open periods, immutable GL rows, audit events and emits a
+FINANCIAL_TRANSACTION_POSTED notification event. See
+PHASE_TWO_FINAL_COMPLETION_REPORT.txt for the final module report.

@@ -1,0 +1,593 @@
+/* /styles/themes.css */
+
+/* ============================================================================
+   BASE THEME - GrillPOS Color System
+   ============================================================================ */
+
+:root {
+  /* ==========================================================================
+     CORE COLORS - Light Mode
+     ========================================================================== */
+  
+  /* Background & Foreground */
+  --background: #F8F6F3;
+  --background-secondary: #F0EDE8;
+  --foreground: #1A120E;
+  
+  /* Cards & Surfaces */
+  --card: #FFFFFF;
+  --card-foreground: #1A120E;
+  --card-hover: #F5F2ED;
+  --surface: #FFFFFF;
+  --surface-secondary: #F0EDE8;
+  --surface-elevated: #FFFFFF;
+  
+  /* Primary - Grill Red/Orange */
+  --primary: #C73A2B;
+  --primary-light: #E85D4A;
+  --primary-dark: #A52A1E;
+  --primary-foreground: #FFFFFF;
+  --primary-gradient: linear-gradient(135deg, #C73A2B, #E85D4A);
+  
+  /* Secondary - Warm Dark */
+  --secondary: #2C1810;
+  --secondary-light: #4A2F24;
+  --secondary-dark: #1A0E0A;
+  --secondary-foreground: #F5F0EB;
+  
+  /* Accent - Gold */
+  --accent: #D4A843;
+  --accent-light: #E8C96A;
+  --accent-dark: #B8922E;
+  --accent-foreground: #1A120E;
+  
+  /* Muted Colors */
+  --muted: #8A7A6E;
+  --muted-light: #C4B5A5;
+  --muted-foreground: #5C4B3F;
+  --muted-background: #F0EDE8;
+  
+  /* Border Colors */
+  --border: #E5DED6;
+  --border-light: #F0EDE8;
+  --border-dark: #C4B5A5;
+  --border-input: #E5DED6;
+  
+  /* Status Colors */
+  --success: #2D7D46;
+  --success-light: #E8F5ED;
+  --success-dark: #1A5C32;
+  --success-foreground: #FFFFFF;
+  
+  --warning: #D4893B;
+  --warning-light: #FFF3E0;
+  --warning-dark: #B8702A;
+  --warning-foreground: #1A120E;
+  
+  --destructive: #B22222;
+  --destructive-light: #FDE8E8;
+  --destructive-dark: #8A1A1A;
+  --destructive-foreground: #FFFFFF;
+  
+  --information: #3A6B8C;
+  --information-light: #E8F0F5;
+  --information-dark: #2A4F6A;
+  --information-foreground: #FFFFFF;
+  
+  /* Sidebar */
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #1A120E;
+  --sidebar-active: #C73A2B;
+  --sidebar-active-foreground: #FFFFFF;
+  --sidebar-hover: #F5F2ED;
+  --sidebar-border: #E5DED6;
+  
+  /* POS Specific */
+  --pos-action: #C73A2B;
+  --pos-action-hover: #A52A1E;
+  --pos-action-foreground: #FFFFFF;
+  --pos-header: #1A120E;
+  --pos-header-foreground: #F5F0EB;
+  --pos-card: #FFFFFF;
+  --pos-card-hover: #F8F6F3;
+  --pos-highlight: #C73A2B;
+  --pos-highlight-light: #FDE8E4;
+  --pos-category: #2C1810;
+  --pos-category-hover: #4A2F24;
+  --pos-category-foreground: #F5F0EB;
+  
+  /* ==========================================================================
+     TYPOGRAPHY
+     ========================================================================== */
+  
+  --font-family-primary: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-family-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --font-family-display: 'Playfair Display', Georgia, serif;
+  
+  /* Font Sizes */
+  --font-size-xs: 0.75rem;    /* 12px */
+  --font-size-sm: 0.875rem;   /* 14px */
+  --font-size-base: 1rem;     /* 16px */
+  --font-size-lg: 1.125rem;   /* 18px */
+  --font-size-xl: 1.25rem;    /* 20px */
+  --font-size-2xl: 1.5rem;    /* 24px */
+  --font-size-3xl: 1.875rem;  /* 30px */
+  --font-size-4xl: 2.25rem;   /* 36px */
+  --font-size-5xl: 3rem;      /* 48px */
+  --font-size-6xl: 3.75rem;   /* 60px */
+  
+  /* Font Weights */
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+  
+  /* Line Heights */
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.75;
+  --line-height-loose: 2;
+  
+  /* Letter Spacing */
+  --letter-spacing-tight: -0.025em;
+  --letter-spacing-normal: 0;
+  --letter-spacing-wide: 0.025em;
+  --letter-spacing-wider: 0.05em;
+  
+  /* ==========================================================================
+     SPACING
+     ========================================================================== */
+  
+  --spacing-0: 0px;
+  --spacing-0-5: 2px;
+  --spacing-1: 4px;
+  --spacing-1-5: 6px;
+  --spacing-2: 8px;
+  --spacing-2-5: 10px;
+  --spacing-3: 12px;
+  --spacing-3-5: 14px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-7: 28px;
+  --spacing-8: 32px;
+  --spacing-9: 36px;
+  --spacing-10: 40px;
+  --spacing-11: 44px;
+  --spacing-12: 48px;
+  --spacing-14: 56px;
+  --spacing-16: 64px;
+  --spacing-20: 80px;
+  --spacing-24: 96px;
+  --spacing-28: 112px;
+  --spacing-32: 128px;
+  --spacing-36: 144px;
+  --spacing-40: 160px;
+  --spacing-44: 176px;
+  --spacing-48: 192px;
+  --spacing-52: 208px;
+  --spacing-56: 224px;
+  --spacing-60: 240px;
+  --spacing-64: 256px;
+  --spacing-72: 288px;
+  --spacing-80: 320px;
+  --spacing-96: 384px;
+  
+  /* ==========================================================================
+     BORDER RADIUS
+     ========================================================================== */
+  
+  --radius-none: 0px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-3xl: 32px;
+  --radius-full: 9999px;
+  
+  /* ==========================================================================
+     SHADOWS
+     ========================================================================== */
+  
+  --shadow-xs: 0 1px 2px 0 rgba(26, 18, 14, 0.05);
+  --shadow-sm: 0 1px 3px 0 rgba(26, 18, 14, 0.1), 0 1px 2px -1px rgba(26, 18, 14, 0.1);
+  --shadow-md: 0 4px 6px -1px rgba(26, 18, 14, 0.1), 0 2px 4px -2px rgba(26, 18, 14, 0.1);
+  --shadow-lg: 0 10px 15px -3px rgba(26, 18, 14, 0.1), 0 4px 6px -4px rgba(26, 18, 14, 0.1);
+  --shadow-xl: 0 20px 25px -5px rgba(26, 18, 14, 0.1), 0 8px 10px -6px rgba(26, 18, 14, 0.1);
+  --shadow-2xl: 0 25px 50px -12px rgba(26, 18, 14, 0.25);
+  --shadow-inner: inset 0 2px 4px 0 rgba(26, 18, 14, 0.05);
+  
+  /* ==========================================================================
+     TRANSITIONS
+     ========================================================================== */
+  
+  --transition-fast: 150ms ease;
+  --transition-base: 250ms ease;
+  --transition-slow: 350ms ease;
+  --transition-slower: 500ms ease;
+  --transition-slowest: 750ms ease;
+  
+  /* ==========================================================================
+     Z-INDEX
+     ========================================================================== */
+  
+  --z-index-dropdown: 1000;
+  --z-index-sticky: 1020;
+  --z-index-fixed: 1030;
+  --z-index-modal-backdrop: 1040;
+  --z-index-modal: 1050;
+  --z-index-popover: 1060;
+  --z-index-tooltip: 1070;
+  --z-index-toast: 1080;
+  --z-index-loader: 1090;
+}
+
+/* ============================================================================
+   DARK MODE
+   ============================================================================ */
+
+[data-theme="dark"] {
+  /* ==========================================================================
+     CORE COLORS - Dark Mode
+     ========================================================================== */
+  
+  /* Background & Foreground */
+  --background: #0F0A08;
+  --background-secondary: #1A120E;
+  --foreground: #F5F0EB;
+  
+  /* Cards & Surfaces */
+  --card: #1A120E;
+  --card-foreground: #F5F0EB;
+  --card-hover: #2C1810;
+  --surface: #1A120E;
+  --surface-secondary: #2C1810;
+  --surface-elevated: #2C1810;
+  
+  /* Primary - Grill Red/Orange (Adjusted for Dark) */
+  --primary: #E85D4A;
+  --primary-light: #F47866;
+  --primary-dark: #C73A2B;
+  --primary-foreground: #1A120E;
+  --primary-gradient: linear-gradient(135deg, #E85D4A, #F47866);
+  
+  /* Secondary - Warm Dark (Lighter for Dark Mode) */
+  --secondary: #4A2F24;
+  --secondary-light: #6A4738;
+  --secondary-dark: #2C1810;
+  --secondary-foreground: #F5F0EB;
+  
+  /* Accent - Gold (Brighter for Dark) */
+  --accent: #E8C96A;
+  --accent-light: #F0DA8A;
+  --accent-dark: #D4A843;
+  --accent-foreground: #1A120E;
+  
+  /* Muted Colors */
+  --muted: #8A7A6E;
+  --muted-light: #C4B5A5;
+  --muted-foreground: #C4B5A5;
+  --muted-background: #2C1810;
+  
+  /* Border Colors */
+  --border: #3D231C;
+  --border-light: #4A2F24;
+  --border-dark: #2C1810;
+  --border-input: #3D231C;
+  
+  /* Status Colors - Dark Mode */
+  --success: #4ADE80;
+  --success-light: #1A3C2A;
+  --success-dark: #2D7D46;
+  --success-foreground: #1A120E;
+  
+  --warning: #FACC15;
+  --warning-light: #3D2A1A;
+  --warning-dark: #D4893B;
+  --warning-foreground: #1A120E;
+  
+  --destructive: #F87171;
+  --destructive-light: #3D1A1A;
+  --destructive-dark: #B22222;
+  --destructive-foreground: #1A120E;
+  
+  --information: #38BDF8;
+  --information-light: #1A2A3D;
+  --information-dark: #3A6B8C;
+  --information-foreground: #1A120E;
+  
+  /* Sidebar - Dark */
+  --sidebar: #0F0A08;
+  --sidebar-foreground: #F5F0EB;
+  --sidebar-active: #E85D4A;
+  --sidebar-active-foreground: #1A120E;
+  --sidebar-hover: #1A120E;
+  --sidebar-border: #2C1810;
+  
+  /* POS Specific - Dark */
+  --pos-action: #E85D4A;
+  --pos-action-hover: #F47866;
+  --pos-action-foreground: #1A120E;
+  --pos-header: #0A0604;
+  --pos-header-foreground: #F5F0EB;
+  --pos-card: #1A120E;
+  --pos-card-hover: #2C1810;
+  --pos-highlight: #E85D4A;
+  --pos-highlight-light: #3D1A1A;
+  --pos-category: #0F0A08;
+  --pos-category-hover: #1A120E;
+  --pos-category-foreground: #F5F0EB;
+  
+  /* Shadows - Dark */
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 1px 2px -1px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.4);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
+  --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+  --shadow-inner: inset 0 2px 4px 0 rgba(0, 0, 0, 0.4);
+}
+
+/* ============================================================================
+   THEME VARIANTS
+   ============================================================================ */
+
+/* Grill Theme (Default - Warm & Appetizing) */
+.theme-grill {
+  --primary: #C73A2B;
+  --primary-light: #E85D4A;
+  --primary-dark: #A52A1E;
+  --primary-foreground: #FFFFFF;
+  --primary-gradient: linear-gradient(135deg, #C73A2B, #E85D4A);
+  --accent: #D4A843;
+  --accent-light: #E8C96A;
+  --accent-dark: #B8922E;
+  --sidebar-active: #C73A2B;
+  --pos-action: #C73A2B;
+  --pos-highlight: #C73A2B;
+  
+  [data-theme="dark"] & {
+    --primary: #E85D4A;
+    --primary-light: #F47866;
+    --primary-dark: #C73A2B;
+    --primary-foreground: #1A120E;
+    --primary-gradient: linear-gradient(135deg, #E85D4A, #F47866);
+    --accent: #E8C96A;
+    --accent-light: #F0DA8A;
+    --accent-dark: #D4A843;
+    --sidebar-active: #E85D4A;
+    --pos-action: #E85D4A;
+    --pos-highlight: #E85D4A;
+  }
+}
+
+/* Classic Theme (Professional Blue) */
+.theme-classic {
+  --primary: #2563EB;
+  --primary-light: #3B82F6;
+  --primary-dark: #1D4ED8;
+  --primary-foreground: #FFFFFF;
+  --primary-gradient: linear-gradient(135deg, #2563EB, #3B82F6);
+  --accent: #F59E0B;
+  --accent-light: #FBBF24;
+  --accent-dark: #D97706;
+  --sidebar-active: #2563EB;
+  --pos-action: #2563EB;
+  --pos-highlight: #2563EB;
+  
+  [data-theme="dark"] & {
+    --primary: #60A5FA;
+    --primary-light: #93BBFC;
+    --primary-dark: #3B82F6;
+    --primary-foreground: #0F172A;
+    --primary-gradient: linear-gradient(135deg, #60A5FA, #93BBFC);
+    --accent: #FBBF24;
+    --accent-light: #FCD34D;
+    --accent-dark: #F59E0B;
+    --sidebar-active: #60A5FA;
+    --pos-action: #60A5FA;
+    --pos-highlight: #60A5FA;
+  }
+}
+
+/* Modern Theme (Vibrant Purple) */
+.theme-modern {
+  --primary: #7C3AED;
+  --primary-light: #8B5CF6;
+  --primary-dark: #6D28D9;
+  --primary-foreground: #FFFFFF;
+  --primary-gradient: linear-gradient(135deg, #7C3AED, #8B5CF6);
+  --accent: #EC4899;
+  --accent-light: #F472B6;
+  --accent-dark: #DB2777;
+  --sidebar-active: #7C3AED;
+  --pos-action: #7C3AED;
+  --pos-highlight: #7C3AED;
+  
+  [data-theme="dark"] & {
+    --primary: #A78BFA;
+    --primary-light: #C4B5FD;
+    --primary-dark: #8B5CF6;
+    --primary-foreground: #0F0A08;
+    --primary-gradient: linear-gradient(135deg, #A78BFA, #C4B5FD);
+    --accent: #F472B6;
+    --accent-light: #F9A8D4;
+    --accent-dark: #EC4899;
+    --sidebar-active: #A78BFA;
+    --pos-action: #A78BFA;
+    --pos-highlight: #A78BFA;
+  }
+}
+
+/* ============================================================================
+   UTILITY CLASSES
+   ============================================================================ */
+
+/* Smooth Theme Transitions */
+* {
+  transition: 
+    background-color var(--transition-base),
+    color var(--transition-base),
+    border-color var(--transition-base),
+    box-shadow var(--transition-base),
+    fill var(--transition-base),
+    stroke var(--transition-base);
+}
+
+/* Disable transitions on page load */
+.no-transitions * {
+  transition: none !important;
+}
+
+/* Scrollbar Styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--muted-background);
+  border-radius: var(--radius-full);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--muted);
+  border-radius: var(--radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-light);
+}
+
+/* Selection Styling */
+::selection {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* Focus Styling */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* ============================================================================
+   PRINT STYLES
+   ============================================================================ */
+
+@media print {
+  /* Reset all colors for print */
+  * {
+    background: white !important;
+    color: black !important;
+    border-color: #ccc !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    transition: none !important;
+  }
+  
+  body {
+    font-size: 12pt;
+    line-height: 1.4;
+    margin: 0.5in;
+    background: white !important;
+  }
+  
+  /* Hide non-printable elements */
+  .no-print {
+    display: none !important;
+  }
+  
+  /* Show print-only elements */
+  .print-only {
+    display: block !important;
+  }
+  
+  /* Print-friendly links */
+  a {
+    text-decoration: underline !important;
+  }
+  
+  a[href]:after {
+    content: " (" attr(href) ")";
+    font-size: 10pt;
+  }
+  
+  /* Print-friendly images */
+  img {
+    max-width: 100% !important;
+    page-break-inside: avoid;
+  }
+  
+  /* Print-friendly tables */
+  table {
+    page-break-inside: auto;
+  }
+  
+  tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+  
+  thead {
+    display: table-header-group;
+  }
+  
+  tfoot {
+    display: table-footer-group;
+  }
+  
+  /* Print-friendly headings */
+  h1, h2, h3, h4, h5, h6 {
+    page-break-after: avoid;
+  }
+  
+  /* Prevent orphans and widows */
+  p, h1, h2, h3, h4, h5, h6 {
+    orphans: 3;
+    widows: 3;
+  }
+}
+
+/* ============================================================================
+   SCREEN-SPECIFIC OPTIMIZATIONS
+   ============================================================================ */
+
+/* High Contrast Mode */
+@media (prefers-contrast: high) {
+  :root {
+    --border: #4A3A2A;
+    --border-light: #5A4A3A;
+    --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.2);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+  }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Mobile Touch Targets */
+@media (max-width: 640px) {
+  :root {
+    --spacing-4: 12px;
+    --spacing-5: 16px;
+    --spacing-6: 20px;
+  }
+}
+
+/* High DPI Screens */
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+  /* Add any high-DPI specific styles here */
+}
