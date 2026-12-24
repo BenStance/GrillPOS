@@ -2,7 +2,9 @@ import { BriefcaseBusiness, LayoutDashboard } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { useAuthContext } from "@/features/auth/context/AuthContext";
-import { getBusinessDashboardRole } from "@/app/router/route-access";
+import { Link } from "react-router-dom";
+import { routes } from "@/app/router/routes";
+import { canAccessRoute, getBusinessDashboardRole } from "@/app/router/route-access";
 
 const DASHBOARD_COPY = {
   MANAGER: ["Manager Dashboard", "Monitor today’s branch operations and team activity."],
@@ -22,6 +24,7 @@ export default function OperationalDashboardPage() {
       ? DASHBOARD_COPY[role]
       : ["Business Dashboard", "Your operational workspace."];
 
+  const workspaces = routes.filter(route => route.showInSidebar && route.path && route.group !== "main" && route.group !== "communication" && canAccessRoute(route, user, branch?.id));
   return (
     <div className="space-y-6">
       <PageHeader
@@ -44,6 +47,9 @@ export default function OperationalDashboardPage() {
           </div>
         </div>
       </Card>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {workspaces.map(route => <Link key={route.path} to={route.path!} className="rounded-xl border border-border bg-surface p-4 font-semibold text-foreground hover:border-primary hover:text-primary">{route.title?.replace(/ - GrillPOS$/, "")}</Link>)}
+      </div>
     </div>
   );
 }

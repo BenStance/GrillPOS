@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Pencil, Plus, Power, Search, Truck } from "lucide-react";
@@ -109,7 +110,7 @@ export default function SupplierListPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px]">
+            <SortableTable className="w-full min-w-[850px]">
               <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3">Supplier</th>
@@ -175,7 +176,7 @@ export default function SupplierListPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         )}
       </Card>

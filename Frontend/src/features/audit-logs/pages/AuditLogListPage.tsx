@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Activity, Eye, RefreshCw, Search, ShieldAlert } from "lucide-react";
@@ -347,7 +348,7 @@ export default function AuditLogListPage() {
         ) : (
           <>
             <div className="hidden overflow-x-auto lg:block">
-              <table className="w-full min-w-[920px] text-left">
+              <SortableTable className="w-full min-w-[920px] text-left">
                 <thead className="bg-surface-secondary/70 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <th className="px-5 py-3.5">Action / Reference</th>
@@ -413,7 +414,7 @@ export default function AuditLogListPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </SortableTable>
             </div>
             <div className="divide-y divide-border lg:hidden">
               {rows.map((row) => (

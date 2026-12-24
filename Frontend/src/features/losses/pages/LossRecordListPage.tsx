@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { createId } from "@/lib/random-id";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -370,7 +371,7 @@ export default function LossRecordListPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1000px]">
+            <SortableTable className="w-full min-w-[1000px]">
               <thead className="bg-surface-secondary text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3">Document</th>
@@ -473,7 +474,7 @@ export default function LossRecordListPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         )}
       </Card>
@@ -715,7 +716,7 @@ export default function LossRecordListPage() {
             </div>
           </form>
           <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full min-w-[760px]">
+            <SortableTable className="w-full min-w-[760px]">
               <thead className="bg-surface-secondary text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Code</th>
@@ -777,7 +778,7 @@ export default function LossRecordListPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         </div>
       </Modal>
@@ -880,7 +881,7 @@ function LossDetail({
         <Metric label="Loss value" value={formatCurrency(detail.total_cost)} />
       </div>
       <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full min-w-[600px]">
+        <SortableTable className="w-full min-w-[600px]">
           <thead className="bg-surface-secondary text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Product</th>
@@ -909,7 +910,7 @@ function LossDetail({
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortableTable>
       </div>
       <div className="rounded-xl bg-surface-secondary p-4 text-sm">
         <p className="font-semibold">Notes</p>

@@ -1,3 +1,5 @@
+import { RequiresPlanFeature } from '../../common/decorators/requires-plan-feature.decorator.js';
+import { PlanFeatureGuard } from '../../common/guards/plan-feature.guard.js';
 import {
   Body,
   Controller,
@@ -31,12 +33,14 @@ import { InventoryDocumentsService } from './inventory-documents.service.js';
 
 @ApiTags('Inventory Documents')
 @ApiBearerAuth()
+@RequiresPlanFeature('inventory')
 @UseGuards(
   JwtAuthGuard,
   TenantGuard,
   SubscriptionGuard,
   BranchAccessGuard,
   PermissionsGuard,
+  PlanFeatureGuard,
 )
 @Controller('inventory')
 export class InventoryDocumentsController {
@@ -138,9 +142,19 @@ export class InventoryDocumentsController {
   @Get('stock-counts') @Permissions('stock_counts.view') counts(
     @CurrentBusiness() b: string,
     @CurrentBranch() br: string | null,
+    @CurrentUser() u: AuthUser,
     @Query() q: Record<string, string | undefined>,
   ) {
     const x = this.page(q);
+    if (q.branchId && q.branchId !== br)
+      return this.service.countsForBranch(
+        b,
+        q.branchId,
+        u,
+        x.page,
+        x.limit,
+        x.status,
+      );
     return this.service.counts(b, br, x.page, x.limit, x.status);
   }
   @Post('stock-counts') @Permissions('stock_counts.manage') createCount(

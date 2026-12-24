@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { createId } from "@/lib/random-id";
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -125,7 +126,7 @@ export default function JournalEntryListPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px]">
+            <SortableTable className="w-full min-w-[900px]">
               <thead className="bg-surface-secondary text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3">Transaction</th>
@@ -194,7 +195,7 @@ export default function JournalEntryListPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         )}
       </Card>
@@ -240,7 +241,7 @@ export default function JournalEntryListPage() {
               />
             </div>
             <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full min-w-[650px]">
+              <SortableTable className="w-full min-w-[650px]">
                 <thead className="bg-surface-secondary text-xs uppercase text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3 text-left">Description</th>
@@ -265,7 +266,7 @@ export default function JournalEntryListPage() {
                       </tr>
                     ))}
                 </tbody>
-              </table>
+              </SortableTable>
             </div>
             <div className="flex justify-end">
               <Button variant="outline" onClick={close}>
@@ -399,7 +400,7 @@ function JournalForm({
         />
       </div>
       <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full min-w-[780px]">
+        <SortableTable className="w-full min-w-[780px]">
           <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
             <tr>
               <th className="px-3 py-3">Account</th>
@@ -495,7 +496,7 @@ function JournalForm({
               <td />
             </tr>
           </tfoot>
-        </table>
+        </SortableTable>
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Button

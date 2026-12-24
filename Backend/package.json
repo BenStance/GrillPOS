@@ -33,6 +33,7 @@
     "seed:demo-businesses": "npm run build && node dist/database/seeds/demo-businesses.seed.js",
     "seed:pos-workflow": "npm run build && node dist/database/seeds/pos-workflow.seed.js",
     "seed:business-role-users": "npm run build && node dist/database/seeds/business-role-users.seed.js",
+    "seed:operational-history": "npm run build && node scripts/seed-operational-history.mjs",
     "ledger:backfill-sales": "npm run build && node dist/database/scripts/backfill-sales-ledger.js",
     "ledger:backfill-demo-stock": "npm run build && node dist/database/scripts/backfill-demo-opening-inventory.js"
   },

@@ -63,7 +63,7 @@ export class PosBatchLinesDto {
 
 export class PosCreateOrderDto extends PosScopeDto {
   @IsUUID() declare stockLocationId: string;
-  @IsUUID() shiftId!: string;
+  @IsOptional() @IsUUID() shiftId?: string;
   @IsEnum(['DINE_IN', 'TAKEAWAY', 'DELIVERY', 'BAR_COUNTER'])
   orderType!: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY' | 'BAR_COUNTER';
   @IsOptional() @IsUUID() tableId?: string;

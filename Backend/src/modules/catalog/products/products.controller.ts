@@ -1,3 +1,5 @@
+import { RequiresPlanFeature } from '../../../common/decorators/requires-plan-feature.decorator.js';
+import { PlanFeatureGuard } from '../../../common/guards/plan-feature.guard.js';
 import {
   Body,
   Controller,
@@ -33,7 +35,8 @@ import {
 } from './product-image.storage.js';
 @ApiTags('Products')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, TenantGuard, SubscriptionGuard, PermissionsGuard)
+@RequiresPlanFeature('products')
+@UseGuards(JwtAuthGuard, TenantGuard, SubscriptionGuard, PermissionsGuard, PlanFeatureGuard)
 @Controller('products')
 export class ProductsController {
   constructor(private service: ProductsService) {}

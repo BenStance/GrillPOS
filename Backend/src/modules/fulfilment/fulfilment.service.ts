@@ -1,5 +1,7 @@
+import type { AuthUser } from '../../common/interfaces/auth-user.interface.js';
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -12,6 +14,40 @@ export class FulfilmentService {
     private db: DataSource,
     private audit: AuditService,
   ) {}
+  async stationScope(user: AuthUser): Promise<string | undefined> {
+    if (user.isBusinessOwner) return undefined;
+    const rows: { code: string }[] = await this.db.query(
+      `SELECT DISTINCT r.code FROM user_roles ur
+       JOIN roles r ON r.id=ur.role_id AND r.is_active=true
+       JOIN role_permissions rp ON rp.role_id=r.id
+       JOIN permissions p ON p.id=rp.permission_id AND p.code='fulfilment.tickets.view' AND p.is_active=true
+       WHERE ur.business_user_id=$1 AND r.business_id=$2
+         AND ur.is_active=true AND ur.revoked_at IS NULL
+         AND (ur.branch_id IS NULL OR ur.branch_id=$3)`,
+      [user.membershipId, user.businessId, user.branchId],
+    );
+    if (rows.length === 1 && rows[0].code === 'BARTENDER') return 'BAR';
+    if (rows.length === 1 && rows[0].code === 'KITCHEN_STAFF') return 'KITCHEN';
+    return undefined;
+  }
+
+  async assertTicketScope(user: AuthUser, id: string, line = false) {
+    const station = await this.stationScope(user);
+    const [ticket] = await this.db.query(
+      `SELECT t.branch_id,ps.station_type FROM order_tickets t
+       LEFT JOIN preparation_stations ps ON ps.id=t.preparation_station_id
+       WHERE t.business_id=$1 AND
+       ${line ? 't.id=(SELECT order_ticket_id FROM order_ticket_lines WHERE id=$2)' : 't.id=$2'}`,
+      [user.businessId, id],
+    );
+    if (!ticket) throw new NotFoundException('Ticket not found');
+    if (ticket.branch_id !== user.branchId ||
+        (station && ticket.station_type !== station &&
+          !(station === 'KITCHEN' && ticket.station_type === 'GRILL'))) {
+      throw new ForbiddenException('Ticket is outside your assigned station or branch');
+    }
+  }
+
   list(b: string, branch: string, q: TicketQueryDto) {
     return this.db.query(
       `SELECT t.*,st.tab_number,sv.code table_code,sv.name table_name,

@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 // /features/notifications/pages/NotificationListPage.tsx
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -461,7 +462,7 @@ export function NotificationListPage() {
           {/* ============== DESKTOP TABLE ============== */}
           <div className="hidden lg:block rounded-xl border border-border bg-surface overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <SortableTable className="w-full">
                 <thead>
                   <tr className="border-b border-border bg-surface-secondary/50">
                     <th className="text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide px-5 py-3.5">
@@ -595,7 +596,7 @@ export function NotificationListPage() {
                     );
                   })}
                 </tbody>
-              </table>
+              </SortableTable>
             </div>
           </div>
 

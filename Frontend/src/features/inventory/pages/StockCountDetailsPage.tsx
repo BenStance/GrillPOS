@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck, Save, Send, Undo2 } from "lucide-react";
@@ -74,20 +75,20 @@ export default function StockCountDetailsPage() {
   if (query.isLoading) return <LoadingScreen text="Loading stock count…" />;
   if (!doc) return <Alert variant="error">Stock count not found.</Alert>;
   const uncounted = (doc.lines ?? []).filter(
-    (line) => values[line.id] === "",
+    (line) => (values[line.id] ?? "") === "",
   ).length;
   return (
     <div className="space-y-6 pb-10">
       <PageHeader
         title="Stock Count"
-        subtitle={`${doc.documentNumber} · ${doc.stockLocationName ?? "Stock location"}`}
+        subtitle={`${doc.documentNumber} · ${doc.branchName ?? "Branch"} · ${doc.stockLocationName ?? "Stock location"}`}
         icon={<ClipboardCheck className="h-6 w-6" />}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate("/inventory/stock-counts")}
+              onClick={() => navigate(`/inventory/stock-counts${doc.branch_id ? `?branchId=${encodeURIComponent(doc.branch_id)}` : ""}`)}
             >
               <Undo2 className="h-4 w-4" />
               Back
@@ -107,7 +108,17 @@ export default function StockCountDetailsPage() {
               <Button
                 size="sm"
                 onClick={() => post.mutate()}
-                disabled={post.isPending || save.isPending || uncounted > 0}
+                disabled={
+                  post.isPending ||
+                  save.isPending ||
+                  uncounted > 0 ||
+                  (doc.lines ?? []).some(
+                    (line) =>
+                      Number(values[line.id]) !==
+                        Number(line.counted_quantity) ||
+                      line.counted_quantity == null,
+                  )
+                }
               >
                 <Send className="h-4 w-4" />
                 Post Differences
@@ -122,6 +133,14 @@ export default function StockCountDetailsPage() {
         <Metric label="Not counted" value={uncounted} />
       </div>
       <Card>
+        {!!doc.lines?.length &&
+          doc.lines.every((line) => Number(line.expected_quantity) === 0) && (
+            <Alert variant="info" className="mb-4">
+              This location had zero recorded stock when the count started.
+              Confirm that receipts and transfers into this location have been
+              posted before counting.
+            </Alert>
+          )}
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-semibold">Physical quantities</h2>
@@ -133,7 +152,7 @@ export default function StockCountDetailsPage() {
           <Status value={doc.status} />
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px]">
+          <SortableTable className="w-full min-w-[700px]">
             <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Product</th>
@@ -144,7 +163,7 @@ export default function StockCountDetailsPage() {
             </thead>
             <tbody className="divide-y divide-border">
               {(doc.lines ?? []).map((line) => {
-                const counted = values[line.id];
+                const counted = values[line.id] ?? "";
                 const expected = Number(line.expected_quantity ?? 0);
                 const difference =
                   counted === "" ? null : Number(counted) - expected;
@@ -187,7 +206,7 @@ export default function StockCountDetailsPage() {
                 );
               })}
             </tbody>
-          </table>
+          </SortableTable>
         </div>
         {uncounted > 0 && doc.status === "DRAFT" && (
           <Alert className="mt-4" variant="warning">

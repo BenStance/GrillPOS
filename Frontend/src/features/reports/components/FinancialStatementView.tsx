@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Download, Scale } from "lucide-react";
@@ -195,7 +196,7 @@ function TrialTable({ lines }: { lines: TrialBalanceLine[] }) {
         <Empty />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px]">
+          <SortableTable className="w-full min-w-[680px]">
             <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-5 py-3">Account</th>
@@ -221,7 +222,7 @@ function TrialTable({ lines }: { lines: TrialBalanceLine[] }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortableTable>
         </div>
       )}
     </Card>
@@ -240,7 +241,7 @@ function StatementTable({ lines }: { lines: FinancialStatementLine[] }) {
         <Empty />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px]">
+          <SortableTable className="w-full min-w-[680px]">
             <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-5 py-3">Account</th>
@@ -249,16 +250,16 @@ function StatementTable({ lines }: { lines: FinancialStatementLine[] }) {
             </thead>
             <tbody>
               {Object.entries(groups).map(([group, entries]) => (
-                <StatementGroup key={group} name={group} lines={entries} />
+                statementGroupRows({ name: group, lines: entries })
               ))}
             </tbody>
-          </table>
+          </SortableTable>
         </div>
       )}
     </Card>
   );
 }
-function StatementGroup({
+function statementGroupRows({
   name,
   lines,
 }: {

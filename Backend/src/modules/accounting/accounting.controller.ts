@@ -1,3 +1,5 @@
+import { RequiresPlanFeature } from '../../common/decorators/requires-plan-feature.decorator.js';
+import { PlanFeatureGuard } from '../../common/guards/plan-feature.guard.js';
 import {
   Body,
   Controller,
@@ -24,13 +26,13 @@ import { BranchAccessGuard } from '../../common/guards/branch-access.guard.js';
 import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
 @ApiTags('Accounting and General Ledger')
 @ApiBearerAuth()
+@RequiresPlanFeature('accounting')
 @UseGuards(
   JwtAuthGuard,
   TenantGuard,
   SubscriptionGuard,
   BranchAccessGuard,
-  PermissionsGuard,
-)
+  PermissionsGuard, PlanFeatureGuard,)
 @Controller('accounting')
 export class AccountingController {
   constructor(private s: AccountingService) {}

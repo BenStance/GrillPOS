@@ -16,7 +16,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "@/app/providers/LanguageProvider";
 import { useTheme } from "@/app/providers/ThemeProvider";
 import { useAuthContext } from "@/features/auth/context/AuthContext";
-import { routes } from "@/app/router/routes";
+import { routes, getRouteByPath } from "@/app/router/routes";
 import { canAccessRoute, getDashboardPath } from "@/app/router/route-access";
 import { useNotificationContext } from "@/features/notifications/context/NotificationContext";
 import { NotificationItem } from "@/features/notifications/components/NotificationItem";
@@ -34,6 +34,10 @@ export function Header() {
     ? "/platform/notifications"
     : "/notifications";
   const settingsPath = isPlatformAdmin ? "/platform/settings" : "/settings";
+  const notificationRoute = getRouteByPath(notificationsPath);
+  const settingsRoute = getRouteByPath(settingsPath);
+  const canViewNotifications = !!notificationRoute && canAccessRoute(notificationRoute, user, branch?.id);
+  const canViewSettings = !!settingsRoute && canAccessRoute(settingsRoute, user, branch?.id);
 
   const [search, setSearch] = useState(
     new URLSearchParams(location.search).get("search") ?? "",
@@ -61,7 +65,7 @@ export function Header() {
     if (!needle) return [];
     return routes
       .filter((route) => {
-        if (!route.protected || !route.path || route.path.includes(":"))
+        if (!route.protected || !route.showInSidebar || !route.path || route.path.includes(":"))
           return false;
         return canAccessRoute(route, user, branch?.id);
       })
@@ -270,7 +274,7 @@ export function Header() {
           </button>
 
           {/* Notifications */}
-          <div ref={notificationRef} className="relative">
+          {canViewNotifications && <div ref={notificationRef} className="relative">
             <button
               type="button"
               aria-label={t("notifications.title", "Notifications")}
@@ -366,7 +370,7 @@ export function Header() {
                 </motion.div>
               )}
             </AnimatePresence>
-          </div>
+          </div>}
 
           {/* Profile */}
           <div ref={profileRef} className="relative">
@@ -449,7 +453,7 @@ export function Header() {
                       {t("profile.changePassword", "Change password")}
                     </button>
 
-                    <button
+                    {canViewSettings && <button
                       type="button"
                       onClick={() => {
                         setProfileOpen(false);
@@ -459,7 +463,7 @@ export function Header() {
                     >
                       <Settings className="h-4.5 w-4.5 text-[var(--accent)]" />
                       {t("settings.title", "Settings")}
-                    </button>
+                    </button>}
                   </div>
 
                   <button

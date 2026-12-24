@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { Card } from "@/components/ui/Card";
 import { formatCurrency } from "@/utils/currency";
 import { formatDate } from "@/utils/dates";
@@ -31,7 +32,7 @@ export function PurchasingDetails({ doc }: { doc: Doc }) {
           </p>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px]">
+          <SortableTable className="w-full min-w-[780px]">
             <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-5 py-3">Product</th>
@@ -77,7 +78,7 @@ export function PurchasingDetails({ doc }: { doc: Doc }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortableTable>
         </div>
       </Card>
       <Card>

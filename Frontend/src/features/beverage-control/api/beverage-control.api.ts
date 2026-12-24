@@ -40,9 +40,17 @@ export type BeveragePourSize = {
   base_volume_ml: string | number;
   is_active: boolean;
   is_default: boolean;
+  menu_item_name?: string | null;
+  menu_item_id?: string | null;
 };
 
 export const beverageControlApi = {
+  stock: (options?: ApiRequestOptions) =>
+    api.get<Record<string, any>[]>("/beverage/stock", options),
+  measurements: (options?: ApiRequestOptions) =>
+    api.get<Record<string, any>[]>("/beverage/measurements", options),
+  recordUsage: (id: string, payload: unknown) =>
+    api.post(`/beverage/open-containers/${pathSegment(id)}/usage`, payload),
   configs: (options?: ApiRequestOptions) =>
     api.get<BeverageConfig[]>("/beverage-configs", options),
   createConfig: (payload: unknown, options?: ApiRequestOptions) =>

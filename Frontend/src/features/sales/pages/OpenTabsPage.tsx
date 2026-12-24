@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { createId } from "@/lib/random-id";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -336,7 +337,7 @@ export default function OpenTabsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px]">
+            <SortableTable className="w-full min-w-[980px]">
               <thead className="bg-surface-secondary/70 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3.5">Tab / Order</th>
@@ -419,8 +420,7 @@ export default function OpenTabsPage() {
                             onClick={() => open("table", tab)}
                           />
                         )}
-                        {canManage && (
-                          <IconButton
+                        {canManage && hasPermission("users.view") && (<IconButton
                             label="Assign waiter"
                             icon={UserRoundCog}
                             onClick={() => open("waiter", tab)}
@@ -458,7 +458,7 @@ export default function OpenTabsPage() {
                   </motion.tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         )}
       </Card>

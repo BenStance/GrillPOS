@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -127,7 +128,7 @@ export default function MeatControlPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px]">
+            <SortableTable className="w-full min-w-[680px]">
               <thead className="bg-surface-secondary/70 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3">Product</th>
@@ -174,7 +175,7 @@ export default function MeatControlPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         )}
       </Card>

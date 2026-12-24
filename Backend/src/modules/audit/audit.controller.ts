@@ -1,3 +1,5 @@
+import { RequiresPlanFeature } from '../../common/decorators/requires-plan-feature.decorator.js';
+import { PlanFeatureGuard } from '../../common/guards/plan-feature.guard.js';
 import {
   BadRequestException,
   Controller,
@@ -21,7 +23,8 @@ import type { AuthUser } from '../../common/interfaces/auth-user.interface.js';
 import { AuditQueryDto } from './audit-query.dto.js';
 @ApiTags('Audit Logs')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, TenantGuard, SubscriptionGuard, PermissionsGuard)
+@RequiresPlanFeature('audit_logs')
+@UseGuards(JwtAuthGuard, TenantGuard, SubscriptionGuard, PermissionsGuard, PlanFeatureGuard)
 @Controller('audit-logs')
 export class AuditController {
   constructor(private db: DataSource) {}

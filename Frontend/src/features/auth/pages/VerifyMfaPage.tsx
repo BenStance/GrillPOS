@@ -5,6 +5,9 @@ import { useTranslation } from "@/app/providers/LanguageProvider";
 import { AuthPageShell } from "@/features/auth/components/AuthPageShell";
 import { authApi, type AuthSession } from "@/features/auth/api/auth.api";
 import { useAuthContext } from "@/features/auth/context/AuthContext";
+import { getLoginDestination } from "@/app/router/route-access";
+import { routes } from "@/app/router/routes";
+import { useAuthStore } from "@/stores/auth.store";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -81,21 +84,10 @@ export function VerifyMfaPage() {
         otp,
       });
       const session = response.data as AuthSession;
-      setAuth(session);
-      const membership = session.memberships?.[0];
-      if (membership && !session.user.platformRole) {
-        const context = await authApi.selectContext({
-          businessId: membership.businessId,
-          branchId: membership.defaultBranchId ?? undefined,
-        });
-        setAuth({ ...session, ...context.data });
-      }
+      const user = await setAuth(session);
       const destination = state.from || "/dashboard";
       navigate(
-        session.user.platformRole === "PLATFORM_ADMIN" &&
-          destination === "/dashboard"
-          ? "/platform"
-          : destination,
+        getLoginDestination(user, useAuthStore.getState().branch?.id, destination, routes),
         { replace: true },
       );
     } catch (caught: unknown) {

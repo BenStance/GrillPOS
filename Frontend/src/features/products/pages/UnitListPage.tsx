@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Ruler, Search } from "lucide-react";
@@ -97,7 +98,7 @@ export default function UnitListPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px]">
+            <SortableTable className="w-full min-w-[680px]">
               <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3">Unit</th>
@@ -142,7 +143,7 @@ export default function UnitListPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         )}
       </Card>

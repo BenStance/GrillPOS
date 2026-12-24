@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -197,7 +198,7 @@ export function PurchasingList({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[960px]">
+            <SortableTable className="w-full min-w-[960px]">
               <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3">Reference</th>
@@ -324,7 +325,7 @@ export function PurchasingList({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         )}
       </Card>

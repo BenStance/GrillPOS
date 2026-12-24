@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -10,7 +11,7 @@ import {
   Send,
   XCircle,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { EmptyState } from "@/components/common/EmptyState";
 import { LoadingScreen } from "@/components/common/LoadingScreen";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -21,6 +22,7 @@ import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useAuth } from "@/hooks/useAuth";
 import type { ApiError } from "@/types/api.types";
 import { inventoryApi } from "../api/inventory.api";
 import { inventoryKeys } from "../api/inventory.keys";
@@ -57,11 +59,20 @@ export function InventoryDocumentList({
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const { hasPermission } = usePermissions();
+  const { branch, user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const countBranch = params.get("branchId") ?? "";
+  const createUrl = kind === "stock-counts" && countBranch ? `${createPath}?branchId=${encodeURIComponent(countBranch)}` : createPath;
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<InventoryDocument | null>(null);
-  const filters = { page, limit: 20, status: status || undefined };
+  const filters = {
+    page,
+    limit: 20,
+    status: status || undefined,
+    branchId: kind === "stock-counts" ? countBranch || branch?.id : undefined,
+  };
   const listFn = {
     adjustments: inventoryApi.adjustments,
     transfers: inventoryApi.transfers,
@@ -148,7 +159,7 @@ export function InventoryDocumentList({
               />
             </Button>
             {canCreate && (
-              <Button size="sm" onClick={() => navigate(createPath)}>
+              <Button size="sm" onClick={() => navigate(createUrl)}>
                 <Plus className="h-4 w-4" />
                 Create
               </Button>
@@ -156,14 +167,49 @@ export function InventoryDocumentList({
           </div>
         }
       />
-      <div className="flex flex-wrap gap-2" aria-label="Inventory document pages">
-        {hasPermission("stock_adjustments.view") && <Button size="sm" variant={kind === "adjustments" ? "primary" : "outline"} onClick={() => navigate("/inventory/adjustments")}>Adjustments</Button>}
-        {hasPermission("stock_transfers.view") && <Button size="sm" variant={kind === "transfers" ? "primary" : "outline"} onClick={() => navigate("/inventory/transfers")}>Transfers</Button>}
-        {hasPermission("stock_counts.view") && <Button size="sm" variant={kind === "stock-counts" ? "primary" : "outline"} onClick={() => navigate("/inventory/stock-counts")}>Stock counts</Button>}
+      <div
+        className="flex flex-wrap gap-2"
+        aria-label="Inventory document pages"
+      >
+        {hasPermission("stock_adjustments.view") && (
+          <Button
+            size="sm"
+            variant={kind === "adjustments" ? "primary" : "outline"}
+            onClick={() => navigate("/inventory/adjustments")}
+          >
+            Adjustments
+          </Button>
+        )}
+        {hasPermission("stock_transfers.view") && (
+          <Button
+            size="sm"
+            variant={kind === "transfers" ? "primary" : "outline"}
+            onClick={() => navigate("/inventory/transfers")}
+          >
+            Transfers
+          </Button>
+        )}
+        {hasPermission("stock_counts.view") && (
+          <Button
+            size="sm"
+            variant={kind === "stock-counts" ? "primary" : "outline"}
+            onClick={() => navigate("/inventory/stock-counts")}
+          >
+            Stock counts
+          </Button>
+        )}
       </div>
-      {query.error && <Card><p className="text-sm text-destructive">Could not load saved documents: {(query.error as ApiError).message}</p></Card>}
+      {query.error && (
+        <Card>
+          <p className="text-sm text-destructive">
+            Could not load saved documents: {(query.error as ApiError).message}
+          </p>
+        </Card>
+      )}
       <Card padding="none">
-        <div className="grid gap-3 p-4 md:grid-cols-[1fr_220px]">
+        <div
+          className={`grid gap-3 p-4 ${kind === "stock-counts" ? "md:grid-cols-[1fr_220px_220px]" : "md:grid-cols-[1fr_220px]"}`}
+        >
           <Input
             type="search"
             value={search}
@@ -171,6 +217,23 @@ export function InventoryDocumentList({
             placeholder="Search reference, location or reason…"
             leftIcon={<Search className="h-4 w-4" />}
           />
+          {kind === "stock-counts" && (
+            <select
+              aria-label="Stock count branch"
+              className="h-10 rounded-md border border-border bg-surface px-3 text-sm"
+              value={countBranch || branch?.id || ""}
+              onChange={(e) => {
+                setParams(current => { const next = new URLSearchParams(current); next.set("branchId", e.target.value); return next; });
+                setPage(1);
+              }}
+            >
+              {(user?.branches ?? []).map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             value={status}
             onChange={(e) => {
@@ -194,8 +257,26 @@ export function InventoryDocumentList({
           </select>
         </div>
         <div className="flex flex-wrap gap-2 border-t border-border px-4 pb-4">
-          <Button size="sm" variant={status === "" ? "secondary" : "ghost"} onClick={() => { setStatus(""); setPage(1); }}>All documents</Button>
-          <Button size="sm" variant={status === "DRAFT" ? "secondary" : "ghost"} onClick={() => { setStatus("DRAFT"); setPage(1); }}>Saved drafts</Button>
+          <Button
+            size="sm"
+            variant={status === "" ? "secondary" : "ghost"}
+            onClick={() => {
+              setStatus("");
+              setPage(1);
+            }}
+          >
+            All documents
+          </Button>
+          <Button
+            size="sm"
+            variant={status === "DRAFT" ? "secondary" : "ghost"}
+            onClick={() => {
+              setStatus("DRAFT");
+              setPage(1);
+            }}
+          >
+            Saved drafts
+          </Button>
         </div>
       </Card>
       {!items.length ? (
@@ -206,7 +287,7 @@ export function InventoryDocumentList({
             description="Create a document or adjust the selected filters."
             action={
               canCreate
-                ? { label: "Create", onClick: () => navigate(createPath) }
+                ? { label: "Create", onClick: () => navigate(createUrl) }
                 : undefined
             }
           />
@@ -214,7 +295,7 @@ export function InventoryDocumentList({
       ) : (
         <Card padding="none" className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px]">
+            <SortableTable className="w-full min-w-[850px]">
               <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3">Reference</th>
@@ -318,7 +399,7 @@ export function InventoryDocumentList({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         </Card>
       )}
@@ -394,7 +475,7 @@ export function DocumentDetails({
         <Info label="Notes" value={document.notes ?? document.reason ?? "—"} />
       </div>
       <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full min-w-[600px]">
+        <SortableTable className="w-full min-w-[600px]">
           <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Product</th>
@@ -415,7 +496,7 @@ export function DocumentDetails({
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortableTable>
       </div>
     </div>
   );

@@ -87,6 +87,7 @@ const RouteRenderer = memo(({ route }: RouteRendererProps) => {
         planFeatures={route.planFeatures}
         requiresBranch={route.requiresBranch}
         dashboardRole={route.dashboardRole}
+        businessRolePath={!route.platformOnly && !route.sharedAuthenticated ? route.path : undefined}
       >
         {element}
       </PermissionRoute>

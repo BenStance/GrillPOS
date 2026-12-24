@@ -39,6 +39,7 @@ interface UsePOSInitializationResult {
   /** Derived flags for UI gating */
   isReady: boolean;
   hasOpenShift: boolean;
+  requiresOrderShift: boolean;
   canCreateOrder: boolean;
   canApplyDiscount: boolean;
   canVoidOrder: boolean;
@@ -74,11 +75,12 @@ export function usePOSInitialization({
   const hasOpenShift = shift?.status === "OPEN";
 
   const permissions = data?.permissions ?? null;
-  const canCreateOrder = !!permissions?.canCreateOrder && hasOpenShift;
+  const requiresOrderShift = permissions?.requiresOrderShift ?? true;
+  const canCreateOrder = !!permissions?.canCreateOrder && (hasOpenShift || !requiresOrderShift);
   const canApplyDiscount = !!permissions?.canApplyDiscount && hasOpenShift;
   const canVoidOrder = !!permissions?.canVoidOrder && hasOpenShift;
   const canProcessPayment = !!permissions?.canProcessPayment && hasOpenShift;
-  const canOpenTab = !!permissions?.canOpenTab && hasOpenShift;
+  const canOpenTab = !!permissions?.canOpenTab && (hasOpenShift || !requiresOrderShift);
 
   const isReady = !!data && !!data.branch && !!data.stockLocation;
 
@@ -99,6 +101,7 @@ export function usePOSInitialization({
 
     isReady,
     hasOpenShift,
+    requiresOrderShift,
     canCreateOrder,
     canApplyDiscount,
     canVoidOrder,

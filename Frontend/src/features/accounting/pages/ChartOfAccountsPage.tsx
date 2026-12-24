@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 // /features/accounting/pages/ChartOfAccountsPage.tsx
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -387,7 +388,7 @@ export default function ChartOfAccountsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1050px]">
+            <SortableTable className="w-full min-w-[1050px]">
               <thead className="bg-surface-secondary text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3">Number</th>
@@ -579,7 +580,7 @@ export default function ChartOfAccountsPage() {
                   <td />
                 </tr>
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         )}
       </Card>

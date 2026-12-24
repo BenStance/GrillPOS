@@ -1,5 +1,11 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { BookOpen, CheckCircle2, Eye, Plus } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -33,18 +39,26 @@ export default function RecipeListPage() {
     queryKey: menuKeys.list,
     queryFn: ({ signal }) => menusApi.menus({ signal }),
   });
-  const itemsQuery = useQuery({
-    queryKey: menuKeys.items(menuId),
-    queryFn: ({ signal }) => menusApi.items(menuId, { signal }),
-    enabled: !!menuId,
+  const menus = menusQuery.data?.data ?? [];
+  const itemQueries = useQueries({
+    queries: menus.map((menu) => ({
+      queryKey: menuKeys.items(menu.id),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        menusApi.items(menu.id, { signal }),
+    })),
   });
   const recipesQuery = useQuery({
     queryKey: menuKeys.recipes(itemId),
     queryFn: ({ signal }) => recipesApi.recipes(itemId, { signal }),
     enabled: !!itemId,
   });
-  const menus = menusQuery.data?.data ?? [];
-  const items = itemsQuery.data?.data ?? [];
+  const items = itemQueries.flatMap((query, index) =>
+    (query.data?.data ?? []).map((item) => ({
+      ...item,
+      menuName: menus[index].name,
+    })),
+  );
+  const selectedItem = items.find((item) => item.id === itemId);
   const recipes = recipesQuery.data?.data ?? [];
   const create = useMutation({
     mutationFn: (input: RecipeInput) => recipesApi.recipe(itemId, input),
@@ -86,7 +100,7 @@ export default function RecipeListPage() {
       <Card>
         <div className="grid gap-4 sm:grid-cols-2">
           <Select
-            label="Menu"
+            label="Filter by menu (optional)"
             value={menuId}
             onChange={(v) => setParams(v ? { menuId: v } : {})}
             options={menus.map((x) => ({ value: x.id, label: x.name }))}
@@ -94,10 +108,33 @@ export default function RecipeListPage() {
           <Select
             label="Menu item"
             value={itemId}
-            onChange={(v) => setParams(v ? { menuId, itemId: v } : { menuId })}
-            options={items.map((x) => ({ value: x.id, label: x.displayName }))}
+            onChange={(v) =>
+              setParams(
+                v
+                  ? { ...(menuId ? { menuId } : {}), itemId: v }
+                  : menuId
+                    ? { menuId }
+                    : {},
+              )
+            }
+            options={items
+              .filter((item) => !menuId || item.menuId === menuId)
+              .map((x) => ({
+                value: x.id,
+                label: `${x.displayName} (${x.menuName})`,
+              }))}
           />
         </div>
+        {itemQueries.some((query) => query.isLoading) && (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Loading menu items...
+          </p>
+        )}
+        {(menusQuery.isError || itemQueries.some((query) => query.isError)) && (
+          <Alert variant="error" className="mt-3">
+            Some menu items could not be loaded. Refresh and try again.
+          </Alert>
+        )}
       </Card>
       {!itemId ? (
         <Card>
@@ -123,7 +160,7 @@ export default function RecipeListPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px]">
+              <SortableTable className="w-full min-w-[760px]">
                 <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
                   <tr>
                     <th className="px-5 py-3">Recipe</th>
@@ -177,7 +214,7 @@ export default function RecipeListPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </SortableTable>
             </div>
           )}
         </Card>
@@ -185,10 +222,12 @@ export default function RecipeListPage() {
       <Modal
         isOpen={creating}
         onClose={() => setCreating(false)}
-        title="Create recipe draft"
+        title={`Create recipe draft${selectedItem ? ` for ${selectedItem.displayName}` : ""}`}
         size="lg"
       >
         <RecipeForm
+          key={itemId}
+          itemName={selectedItem?.displayName ?? ""}
           busy={create.isPending}
           onCancel={() => setCreating(false)}
           onSubmit={(v) => create.mutate(v)}
@@ -220,16 +259,18 @@ export default function RecipeListPage() {
   );
 }
 function RecipeForm({
+  itemName,
   busy,
   onCancel,
   onSubmit,
 }: {
+  itemName: string;
   busy: boolean;
   onCancel: () => void;
   onSubmit: (v: RecipeInput) => void;
 }) {
   const [code, setCode] = useState("");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(itemName ? `${itemName} Recipe` : "");
   const [version, setVersion] = useState("1");
   const [output, setOutput] = useState("1");
   const [notes, setNotes] = useState("");

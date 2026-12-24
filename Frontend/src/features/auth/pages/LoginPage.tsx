@@ -1,10 +1,13 @@
 // /features/auth/pages/LoginPage.tsx
-import { useState, useEffect, type FormEvent } from "react";
-import { Link, useNavigate, useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
+import { useEffect, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useTranslation } from "@/app/providers/LanguageProvider";
 import { useTheme } from "@/app/providers/ThemeProvider";
 import { useAuthContext } from "@/features/auth/context/AuthContext";
+import { getLoginDestination } from "@/app/router/route-access";
+import { routes } from "@/app/router/routes";
+import { useAuthStore } from "@/stores/auth.store";
 import { authApi } from "@/features/auth/api/auth.api";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -12,20 +15,13 @@ import { Alert } from "@/components/ui/Alert";
 import { LoadingScreen } from "@/components/common/LoadingScreen";
 import type { ApiError } from "@/types/api.types";
 import {
-  Mail,
-  Lock,
-  Eye,
-  EyeOff,
-  ArrowRight,
-  UtensilsCrossed,
-  Building2,
-  Shield,
-  Sun,
-  Moon,
-  AlertCircle,
-  CheckCircle2,
+  Activity, AlertCircle, ArrowLeft, ArrowRight, BarChart3, Bell, CheckCircle2,
+  Eye, EyeOff, Lock, Mail, Moon, Shield, Sun,
 } from "lucide-react";
 import logo from "@/assets/images/logo.png";
+import heroBar from "@/assets/images/landing/hero-bar.jpg";
+import grill from "@/assets/images/landing/grill.jpg";
+import cocktails from "@/assets/images/landing/cocktails.jpg";
 
 interface LoginFormData {
   email: string;
@@ -33,57 +29,139 @@ interface LoginFormData {
   rememberMe?: boolean;
 }
 
-const developmentRoleCredentials = [
-  {
-    role: "OWNER",
-    label: "Owner",
-    email: "owner.lakeside@demo.grillq.co.tz",
-    password: "GrillQDemo@2026",
-  },
-  {
-    role: "MANAGER",
-    label: "Manager",
-    email: "manager.lakeside@demo.grillq.local",
-    password: "GrillQRole@2026",
-  },
-  {
-    role: "CASHIER",
-    label: "Cashier",
-    email: "cashier.lakeside@demo.grillq.local",
-    password: "GrillQRole@2026",
-  },
-  {
-    role: "WAITER",
-    label: "Waiter",
-    email: "waiter.lakeside@demo.grillq.local",
-    password: "GrillQRole@2026",
-  },
-  {
-    role: "BARTENDER",
-    label: "Bartender",
-    email: "bartender.lakeside@demo.grillq.local",
-    password: "GrillQRole@2026",
-  },
-  {
-    role: "STOREKEEPER",
-    label: "Storekeeper",
-    email: "storekeeper.lakeside@demo.grillq.local",
-    password: "GrillQRole@2026",
-  },
-  {
-    role: "KITCHEN_STAFF",
-    label: "Kitchen Staff",
-    email: "kitchen.lakeside@demo.grillq.local",
-    password: "GrillQRole@2026",
-  },
-  {
-    role: "ACCOUNTANT",
-    label: "Accountant",
-    email: "accountant.lakeside@demo.grillq.local",
-    password: "GrillQRole@2026",
-  },
-] as const;
+/* Seeded logins for local development. The DEV check keeps them out of production builds. */
+const DEV_CREDENTIALS = import.meta.env.DEV
+  ? [
+      { role: "PLATFORM_ADMIN", label: "Admin", email: "23ycnsale@gmail.com", password: "GrillQDemo@2026" },
+      { role: "OWNER", label: "Owner", email: "owner.lakeside@demo.grillq.co.tz", password: "GrillQDemo@2026" },
+      { role: "MANAGER", label: "Manager", email: "manager.lakeside@demo.grillq.local", password: "GrillQRole@2026" },
+      { role: "CASHIER", label: "Cashier", email: "cashier.lakeside@demo.grillq.local", password: "GrillQRole@2026" },
+      { role: "WAITER", label: "Waiter", email: "waiter.lakeside@demo.grillq.local", password: "GrillQRole@2026" },
+      { role: "BARTENDER", label: "Bartender", email: "bartender.lakeside@demo.grillq.local", password: "GrillQRole@2026" },
+      { role: "STOREKEEPER", label: "Storekeeper", email: "storekeeper.lakeside@demo.grillq.local", password: "GrillQRole@2026" },
+      { role: "KITCHEN_STAFF", label: "Kitchen Staff", email: "kitchen.lakeside@demo.grillq.local", password: "GrillQRole@2026" },
+      { role: "ACCOUNTANT", label: "Accountant", email: "accountant.lakeside@demo.grillq.local", password: "GrillQRole@2026" },
+    ]
+  : [];
 
+const SLIDES = [
+  {
+    image: heroBar, icon: Activity,
+    key: "operations", title: "Real-Time Operations",
+    desc: "See sales, stock and order status as they happen.",
+  },
+  {
+    image: grill, icon: BarChart3,
+    key: "analytics", title: "Business Analytics",
+    desc: "Daily, monthly and annual reports in one dashboard.",
+  },
+  {
+    image: cocktails, icon: Bell,
+    key: "notifications", title: "Smart Notifications",
+    desc: "Alerts for low stock, subscription expiry and failed logins.",
+  },
+];
+
+const EASE = [0.22, 1, 0.36, 1] as const;
+
+const rise = {
+  hidden: { opacity: 0, y: 18 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE } },
+};
+
+/* ================================================================== */
+/*  Left panel: photo slideshow that explains the product              */
+/* ================================================================== */
+function Showcase({ primary, accent }: { primary: string; accent: string }) {
+  const { t } = useTranslation();
+  const [index, setIndex] = useState(0);
+  const slide = SLIDES[index];
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIndex((i) => (i + 1) % SLIDES.length), 6000);
+    return () => clearTimeout(timer);
+  }, [index]);
+
+  return (
+    <aside className="hidden overflow-hidden bg-[#0F0A08] text-white lg:sticky lg:top-0 lg:h-[100dvh] lg:flex lg:flex-col lg:justify-between lg:p-12">
+      <AnimatePresence initial={false}>
+        <motion.img
+          key={index}
+          src={slide.image}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+          initial={{ opacity: 0, scale: 1.15 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ opacity: { duration: 1.2 }, scale: { duration: 7, ease: "linear" } }}
+        />
+      </AnimatePresence>
+
+      {/* Linear-gradient overlays */}
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0F0A08] via-[#0F0A08]/60 to-[#0F0A08]/30" />
+      <div
+        className="absolute inset-0 opacity-60 mix-blend-soft-light"
+        style={{ background: `linear-gradient(135deg, ${primary} 0%, transparent 55%, ${accent} 100%)` }}
+      />
+
+      <Link to="/" className="relative inline-flex w-fit items-center gap-2 text-sm font-semibold text-white/80 transition hover:text-white">
+        <ArrowLeft className="h-4 w-4" />
+        {t("login.backHome", "Back to home")}
+      </Link>
+
+      <div className="relative max-w-lg">
+        <h2 className="text-4xl font-black leading-tight tracking-tight xl:text-5xl">
+          {t("login.panelTitle", "Your bar and grill,")}{" "}
+          <span className="bg-clip-text text-transparent" style={{ backgroundImage: `linear-gradient(90deg, ${accent}, #ff7a45)` }}>
+            {t("login.panelHighlight", "under control.")}
+          </span>
+        </h2>
+
+        <div className="mt-8 min-h-[104px]">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={slide.key}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -16 }}
+              transition={{ duration: 0.35 }}
+              className="flex items-start gap-4 rounded-2xl border border-white/15 bg-gradient-to-br from-white/15 to-white/5 p-5 backdrop-blur-xl"
+            >
+              <span className="rounded-xl p-3" style={{ background: `linear-gradient(135deg, ${primary}, ${accent})` }}>
+                <slide.icon className="h-6 w-6" />
+              </span>
+              <span>
+                <span className="block font-bold">{t(`landing.features.${slide.key}.title`, slide.title)}</span>
+                <span className="mt-1 block text-sm text-white/75">{t(`login.slides.${slide.key}`, slide.desc)}</span>
+              </span>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* Progress indicators */}
+        <div className="mt-6 flex gap-2">
+          {SLIDES.map((s, i) => (
+            <button key={s.key} type="button" onClick={() => setIndex(i)} aria-label={s.title} className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/20">
+              {i === index && (
+                <motion.span
+                  className="block h-full origin-left"
+                  style={{ background: `linear-gradient(90deg, ${primary}, ${accent})` }}
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 6, ease: "linear" }}
+                />
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+/* ================================================================== */
+/*  Login page                                                         */
+/* ================================================================== */
 export function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -91,12 +169,9 @@ export function LoginPage() {
   const { isDark, toggleMode, colorPalette } = useTheme();
   const { setAuth, isLoading: authLoading } = useAuthContext();
 
-  const [formData, setFormData] = useState<LoginFormData>({
-    email: "",
-    password: "",
-    rememberMe: false,
-  });
+  const [formData, setFormData] = useState<LoginFormData>({ email: "", password: "", rememberMe: false });
   const [showPassword, setShowPassword] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -104,6 +179,8 @@ export function LoginPage() {
 
   const primaryColor = colorPalette?.primary || "#C73A2B";
   const accentColor = colorPalette?.accent || "#D4A843";
+  const highlight = isDark ? accentColor : primaryColor;
+  const brand = `linear-gradient(135deg, ${primaryColor}, ${accentColor})`;
 
   // Check for session expired message
   useEffect(() => {
@@ -112,37 +189,18 @@ export function LoginPage() {
       passwordChanged?: boolean;
       sessionsRevoked?: boolean;
       registrationSubmitted?: boolean;
-      from?: { pathname: string };
-    };
+    } | null;
     if (state?.sessionExpired) {
-      setError(
-        t(
-          "login.sessionExpired",
-          "Your session has expired. Please login again.",
-        ),
-      );
+      setError(t("login.sessionExpired", "Your session has expired. Please login again."));
     } else if (state?.passwordChanged) {
-      setSuccessMessage(
-        t(
-          "login.passwordChanged",
-          "Password updated. Sign in with your new password.",
-        ),
-      );
+      setSuccessMessage(t("login.passwordChanged", "Password updated. Sign in with your new password."));
     } else if (state?.sessionsRevoked) {
-      setSuccessMessage(
-        t(
-          "login.sessionsRevoked",
-          "All sessions have been signed out securely.",
-        ),
-      );
+      setSuccessMessage(t("login.sessionsRevoked", "All sessions have been signed out securely."));
     } else if (state?.registrationSubmitted) {
-      setSuccessMessage(
-        "Registration submitted. Sign in to follow the approval status.",
-      );
+      setSuccessMessage(t("login.registrationSubmitted", "Registration submitted. Sign in to follow the approval status."));
     }
   }, [location, t]);
 
-  // Handle form submission
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -150,29 +208,12 @@ export function LoginPage() {
     setIsLoading(true);
 
     try {
-      const response = await authApi.login({
-        email: formData.email,
-        password: formData.password,
-      });
+      const response = await authApi.login({ email: formData.email, password: formData.password });
 
       const { accessToken, refreshToken, user, memberships } = response.data;
-      let activeAccessToken = accessToken;
-      let activeRefreshToken = refreshToken;
-      const membership = memberships?.[0];
-      if (membership && !user.platformRole) {
-        const context = await authApi.selectContext({
-          businessId: membership.businessId,
-          branchId: membership.defaultBranchId ?? undefined,
-        });
-        activeAccessToken = context.data.accessToken;
-        activeRefreshToken = context.data.refreshToken ?? refreshToken;
-      }
-      // Save one final token/context pair. AuthContext hydrates authoritative
-      // permissions and branch access after this call; it must not race a
-      // second select-context request from the login page.
-      setAuth({
-        accessToken: activeAccessToken,
-        refreshToken: activeRefreshToken,
+      const hydratedUser = await setAuth({
+        accessToken,
+        refreshToken,
         user,
         memberships,
       });
@@ -186,406 +227,258 @@ export function LoginPage() {
       const from =
         typeof routeState?.from === "string"
           ? routeState.from
-          : (routeState?.from?.pathname ??
-            routeState?.from?.from ??
-            "/dashboard");
-      setTimeout(() => {
-        navigate(
-          user.platformRole === "PLATFORM_ADMIN" && from === "/dashboard"
-            ? "/platform"
-            : from,
-          { replace: true },
-        );
-      }, 500);
+          : (routeState?.from?.pathname ?? routeState?.from?.from ?? "/dashboard");
+      navigate(getLoginDestination(hydratedUser, useAuthStore.getState().branch?.id, from, routes), { replace: true });
     } catch (error: unknown) {
       const err = error as ApiError;
       if (err.statusCode === 401 || err.statusCode === 403) {
-        setError(
-          t(
-            "login.invalidCredentials",
-            "Invalid email or password. Please try again.",
-          ),
-        );
+        setError(t("login.invalidCredentials", "Invalid email or password. Please try again."));
       } else if (err.statusCode === 429) {
-        setError(
-          t(
-            "login.tooManyAttempts",
-            "Too many login attempts. Please try again later.",
-          ),
-        );
+        setError(t("login.tooManyAttempts", "Too many login attempts. Please try again later."));
       } else if (err.statusCode === 404) {
-        setError(
-          t(
-            "login.serviceUnavailable",
-            "The sign-in service could not be found. Check that the backend is running and try again.",
-          ),
-        );
+        setError(t("login.serviceUnavailable", "The sign-in service could not be found. Check that the backend is running and try again."));
       } else if (!err.statusCode) {
-        setError(
-          t(
-            "login.connectionError",
-            "Unable to reach the sign-in service. Check your connection and try again.",
-          ),
-        );
+        setError(t("login.connectionError", "Unable to reach the sign-in service. Check your connection and try again."));
       } else {
-        setError(
-          t(
-            "login.error",
-            "Unable to sign in right now. Please try again later.",
-          ),
-        );
+        setError(t("login.error", "Unable to sign in right now. Please try again later."));
       }
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Handle input changes
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
-    // Clear error when user types
+    setFormData((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
     if (error) setError(null);
   };
 
   const handleDemoRoleChange = (role: string) => {
-    setSelectedDemoRole(role);
-    const credentials = developmentRoleCredentials.find(
-      (entry) => entry.role === role,
-    );
+    const credentials = DEV_CREDENTIALS.find((entry) => entry.role === role);
     if (!credentials) return;
-    setFormData((current) => ({
-      ...current,
-      email: credentials.email,
-      password: credentials.password,
-    }));
+    setSelectedDemoRole(role);
+    setFormData((current) => ({ ...current, email: credentials.email, password: credentials.password }));
     setError(null);
     setSuccessMessage(null);
   };
 
-  // Loading state
+  const checkCapsLock = (e: KeyboardEvent<HTMLDivElement>) => setCapsLock(e.getModifierState?.("CapsLock") ?? false);
+
   if (authLoading) {
     return <LoadingScreen fullScreen />;
   }
 
   return (
-    <div className="relative min-h-[100dvh] w-full overflow-hidden flex items-center justify-center">
-      {/* ===== Theme Toggle ===== */}
-      <button
-        onClick={toggleMode}
-        className="absolute top-4 right-4 z-50 p-2.5 rounded-xl backdrop-blur-md shadow-lg hover:shadow-xl transition-all duration-300 border group"
-        style={{
-          background: isDark
-            ? "rgba(44, 24, 16, 0.3)"
-            : "rgba(255, 255, 255, 0.8)",
-          borderColor: isDark ? `${accentColor}50` : `${primaryColor}30`,
-        }}
-        aria-label="Toggle theme"
-      >
-        {isDark ? (
-          <Sun className="w-5 h-5 text-[#D4A843] group-hover:rotate-90 transition-transform duration-300" />
-        ) : (
-          <Moon className="w-5 h-5 text-[#2C1810] group-hover:rotate-12 transition-transform duration-300" />
-        )}
-      </button>
-      {/* ===== Background ===== */}
-      <div className="absolute inset-0 z-0">
-        <div
-          className={`absolute inset-0 transition-colors duration-700 ${
-            isDark
-              ? "bg-gradient-to-br from-[#0F0A08] via-[#1A120E] to-[#0F0A08]"
-              : "bg-gradient-to-br from-[#F8F6F3] via-[#F0EDE8] to-[#F8F6F3]"
-          }`}
-        />
+    <MotionConfig reducedMotion="user">
+      <div className="grid min-h-[100dvh] w-full lg:grid-cols-[1.1fr_1fr]">
+        <Showcase primary={primaryColor} accent={accentColor} />
 
-        {/* Animated Orbs */}
-        <motion.div
-          animate={{ scale: [1, 1.2, 1], x: [0, 80, 0], y: [0, -40, 0] }}
-          transition={{ duration: 15, repeat: Infinity, repeatType: "reverse" }}
-          className={`absolute top-1/4 -left-20 w-80 h-80 rounded-full blur-3xl opacity-20 ${
-            isDark ? "bg-[#C73A2B]" : "bg-[#C73A2B]"
-          }`}
-        />
-
-        <motion.div
-          animate={{ scale: [1, 1.3, 1], x: [0, -60, 0], y: [0, 50, 0] }}
-          transition={{ duration: 18, repeat: Infinity, repeatType: "reverse" }}
-          className={`absolute bottom-1/4 -right-20 w-80 h-80 rounded-full blur-3xl opacity-20 ${
-            isDark ? "bg-[#D4A843]" : "bg-[#D4A843]"
-          }`}
-        />
-
-        {isDark && (
-          <div
-            className="absolute inset-0 opacity-5"
-            style={{
-              backgroundImage: `radial-gradient(circle at 1px 1px, ${accentColor} 1px, transparent 1px)`,
-              backgroundSize: "40px 40px",
-            }}
-          />
-        )}
-      </div>
-
-      {/* ===== Main Content ===== */}
-      <div className="relative z-10 w-full max-w-md mx-auto px-4 sm:px-6 py-8">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="bg-card/80 backdrop-blur-xl rounded-2xl shadow-2xl p-6 sm:p-8 border"
+        <main
+          className="relative flex items-center justify-center overflow-hidden px-4 py-20 sm:px-8"
           style={{
-            borderColor: isDark
-              ? "rgba(212, 168, 67, 0.1)"
-              : "rgba(199, 58, 43, 0.08)",
             background: isDark
-              ? "rgba(26, 18, 14, 0.8)"
-              : "rgba(255, 255, 255, 0.8)",
+              ? "linear-gradient(150deg, #0F0A08, #1F140F 55%, #0F0A08)"
+              : "linear-gradient(150deg, #FBF9F6, #F3EBE3 55%, #FBF9F6)",
           }}
         >
-          {/* ===== Logo ===== */}
-          <div className="text-center mb-6">
-            <Link to="/" className="inline-block">
-              <motion.div
-                whileHover={{ scale: 1.05 }}
-                transition={{ duration: 0.2 }}
-                className="relative inline-flex"
-              >
-                {logo ? (
-                  <img
-                    src={logo}
-                    alt="GrillPOS"
-                    className="h-12 w-auto"
-                    style={{
-                      filter: isDark
-                        ? `drop-shadow(0 0 20px ${accentColor}40)`
-                        : `drop-shadow(0 0 20px ${primaryColor}20)`,
-                    }}
-                  />
-                ) : (
-                  <UtensilsCrossed
-                    className="h-12 w-12"
-                    style={{ color: isDark ? accentColor : primaryColor }}
-                  />
-                )}
-              </motion.div>
-            </Link>
-            <h1 className="text-2xl font-bold text-foreground mt-3">
-              {t("login.welcomeBack", "Welcome Back")}
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              {t("login.subtitle", "Sign in to your account to continue")}
-            </p>
-          </div>
-
-          {/* ===== Success Message ===== */}
-          {successMessage && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mb-4"
-            >
-              <Alert variant="success" className="text-sm">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{successMessage}</span>
-              </Alert>
-            </motion.div>
-          )}
-
-          {/* ===== Error Message ===== */}
-          {error && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mb-4"
-            >
-              <Alert variant="error" className="text-sm">
-                <AlertCircle className="w-4 h-4" />
-                <span>{error}</span>
-              </Alert>
-            </motion.div>
-          )}
-
-          {/* ===== Login Form ===== */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {import.meta.env.DEV && (
-              <label className="block space-y-2">
-                <span className="text-sm font-medium text-foreground">
-                  Development role
-                </span>
-                <select
-                  value={selectedDemoRole}
-                  onChange={(event) => handleDemoRoleChange(event.target.value)}
-                  disabled={isLoading}
-                  className="h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60"
-                  aria-label="Select development role credentials"
-                >
-                  <option value="">Select a role to fill credentials</option>
-                  {developmentRoleCredentials.map((credentials) => (
-                    <option key={credentials.role} value={credentials.role}>
-                      {credentials.label}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-muted-foreground">
-                  Local development only. Selecting a role fills its seeded
-                  login.
-                </p>
-              </label>
-            )}
-
-            {/* Email Field */}
-            <div>
-              <Input
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleInputChange}
-                label={t("login.email", "Email Address")}
-                placeholder={t("login.emailPlaceholder", "Enter your email")}
-                leftIcon={<Mail className="w-4 h-4" />}
-                required
-                autoComplete="email"
-                autoFocus
-                disabled={isLoading}
-              />
-            </div>
-
-            {/* Password Field */}
-            <div>
-              <Input
-                type={showPassword ? "text" : "password"}
-                name="password"
-                value={formData.password}
-                onChange={handleInputChange}
-                label={t("login.password", "Password")}
-                placeholder={t(
-                  "login.passwordPlaceholder",
-                  "Enter your password",
-                )}
-                leftIcon={<Lock className="w-4 h-4" />}
-                rightIcon={
-                  showPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )
-                }
-                onRightIconClick={() => setShowPassword((value) => !value)}
-                required
-                autoComplete="current-password"
-                disabled={isLoading}
-              />
-            </div>
-
-            {/* Remember Me & Forgot Password */}
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 cursor-pointer group">
-                <input
-                  type="checkbox"
-                  name="rememberMe"
-                  checked={formData.rememberMe}
-                  onChange={handleInputChange}
-                  className="w-4 h-4 rounded border-border bg-surface text-primary focus:ring-primary focus:ring-offset-0 transition-colors"
-                  disabled={isLoading}
-                />
-                <span className="text-sm text-muted-foreground group-hover:text-foreground transition-colors">
-                  {t("login.rememberMe", "Remember me")}
-                </span>
-              </label>
-              <Link
-                to="/forgot-password"
-                className="text-sm font-medium transition-colors hover:underline"
-                style={{ color: isDark ? accentColor : primaryColor }}
-              >
-                {t("login.forgotPassword", "Forgot password?")}
-              </Link>
-            </div>
-
-            {/* Submit Button */}
-            <Button
-              type="submit"
-              size="lg"
-              fullWidth
-              isLoading={isLoading}
-              loadingText={t("login.signingIn", "Signing in...")}
-              className="mt-6"
-              style={{
-                background: `linear-gradient(135deg, ${primaryColor}, ${accentColor})`,
-              }}
-            >
-              <span className="flex items-center gap-2">
-                {t("login.signIn", "Sign In")}
-                <ArrowRight className="w-4 h-4" />
-              </span>
-            </Button>
-          </form>
-
-          {/* ===== Footer ===== */}
-          <div className="mt-6 text-center">
-            <p className="text-sm text-muted-foreground">
-              {t("login.dontHaveAccount", "Don't have an account?")}{" "}
-              <Link
-                to="/register"
-                className="font-medium transition-colors hover:underline"
-                style={{ color: isDark ? accentColor : primaryColor }}
-              >
-                {t("login.signUp", "Sign up")}
-              </Link>
-            </p>
-          </div>
-
-          {/* ===== Trust Badge ===== */}
+          {/* Soft moving glows */}
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.3 }}
-            className="mt-6 pt-4 border-t flex items-center justify-center gap-4"
-            style={{
-              borderColor: isDark
-                ? "rgba(212, 168, 67, 0.08)"
-                : "rgba(199, 58, 43, 0.08)",
-            }}
+            aria-hidden="true"
+            animate={{ x: [0, 50, 0], y: [0, 30, 0] }}
+            transition={{ duration: 14, repeat: Infinity }}
+            className="absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-25 blur-3xl"
+            style={{ background: brand }}
+          />
+          <motion.div
+            aria-hidden="true"
+            animate={{ x: [0, -40, 0], y: [0, -30, 0] }}
+            transition={{ duration: 18, repeat: Infinity }}
+            className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full opacity-20 blur-3xl"
+            style={{ background: brand }}
+          />
+
+          {/* Top bar */}
+          <Link to="/" className="absolute left-4 top-5 flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground lg:hidden">
+            <ArrowLeft className="h-4 w-4" />
+            {t("login.backHome", "Back to home")}
+          </Link>
+          <motion.button
+            type="button"
+            onClick={toggleMode}
+            whileTap={{ scale: 0.85, rotate: 45 }}
+            aria-label="Toggle theme"
+            className="absolute right-4 top-4 rounded-xl border p-2.5 shadow-md backdrop-blur-md"
+            style={{ borderColor: `${highlight}40`, color: highlight }}
           >
-            <div className="flex items-center gap-1.5">
-              <Shield
-                className="w-3.5 h-3.5"
-                style={{ color: isDark ? accentColor : primaryColor }}
-              />
-              <span className="text-xs text-muted-foreground">
-                {t("login.secureLogin", "Secure Login")}
-              </span>
-            </div>
+            {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </motion.button>
+
+          {/* Card with a gradient border */}
+          <motion.div
+            initial="hidden"
+            animate="show"
+            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.08 } } }}
+            className="relative w-full max-w-md rounded-[2rem] p-px shadow-2xl"
+            style={{ background: `linear-gradient(150deg, ${primaryColor}70, transparent 40%, transparent 60%, ${accentColor}80)` }}
+          >
             <div
-              className="w-px h-4"
+              className="rounded-[2rem] p-6 backdrop-blur-xl sm:p-9"
               style={{
                 background: isDark
-                  ? "rgba(212, 168, 67, 0.08)"
-                  : "rgba(199, 58, 43, 0.08)",
+                  ? "linear-gradient(160deg, rgba(38,26,20,.96), rgba(22,15,11,.94))"
+                  : "linear-gradient(160deg, rgba(255,255,255,.98), rgba(255,250,245,.93))",
               }}
-            />
-            <div className="flex items-center gap-1.5">
-              <Building2
-                className="w-3.5 h-3.5"
-                style={{ color: isDark ? accentColor : primaryColor }}
-              />
-              <span className="text-xs text-muted-foreground">
-                {t("login.business", "Business")}
-              </span>
+            >
+              <motion.header variants={rise} className="mb-7 text-center">
+                <Link to="/" className="inline-block transition-transform hover:scale-105">
+                  <img src={logo} alt="GrillPOS" className="h-14 w-auto" style={{ filter: `drop-shadow(0 6px 16px ${highlight}50)` }} />
+                </Link>
+                <h1 className="mt-4 text-3xl font-black tracking-tight text-foreground">
+                  {t("login.welcomeBack", "Welcome Back")}
+                </h1>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t("login.subtitle", "Sign in to your account to continue")}
+                </p>
+              </motion.header>
+
+              <div aria-live="polite">
+                <AnimatePresence mode="wait">
+                  {successMessage && (
+                    <motion.div key="success" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mb-4">
+                      <Alert variant="success" className="text-sm">
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>{successMessage}</span>
+                      </Alert>
+                    </motion.div>
+                  )}
+                  {error && (
+                    <motion.div key="error" initial={{ opacity: 0 }} animate={{ opacity: 1, x: [0, -10, 10, -6, 6, 0] }} exit={{ opacity: 0 }} className="mb-4">
+                      <Alert variant="error" className="text-sm">
+                        <AlertCircle className="h-4 w-4" />
+                        <span>{error}</span>
+                      </Alert>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {import.meta.env.DEV && (
+                  <motion.fieldset variants={rise} disabled={isLoading} className="rounded-2xl border border-dashed border-border p-3">
+                    <legend className="px-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Development roles
+                    </legend>
+                    <div className="flex flex-wrap gap-1.5">
+                      {DEV_CREDENTIALS.map((c) => (
+                        <button
+                          key={c.role}
+                          type="button"
+                          onClick={() => handleDemoRoleChange(c.role)}
+                          aria-pressed={selectedDemoRole === c.role}
+                          className={`rounded-full border px-3 py-1 text-xs font-semibold transition hover:-translate-y-0.5 ${
+                            selectedDemoRole === c.role ? "border-transparent text-white shadow-md" : "border-border text-muted-foreground"
+                          }`}
+                          style={selectedDemoRole === c.role ? { background: brand } : undefined}
+                        >
+                          {c.label}
+                        </button>
+                      ))}
+                    </div>
+                  </motion.fieldset>
+                )}
+
+                <motion.div variants={rise}>
+                  <Input
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleInputChange}
+                    label={t("login.email", "Email Address")}
+                    placeholder={t("login.emailPlaceholder", "Enter your email")}
+                    leftIcon={<Mail className="h-4 w-4" />}
+                    required
+                    autoComplete="email"
+                    autoFocus
+                    disabled={isLoading}
+                  />
+                </motion.div>
+
+                <motion.div variants={rise} onKeyDown={checkCapsLock} onKeyUp={checkCapsLock}>
+                  <Input
+                    type={showPassword ? "text" : "password"}
+                    name="password"
+                    value={formData.password}
+                    onChange={handleInputChange}
+                    label={t("login.password", "Password")}
+                    placeholder={t("login.passwordPlaceholder", "Enter your password")}
+                    leftIcon={<Lock className="h-4 w-4" />}
+                    rightIcon={showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    onRightIconClick={() => setShowPassword((value) => !value)}
+                    required
+                    autoComplete="current-password"
+                    disabled={isLoading}
+                  />
+                  {capsLock && (
+                    <p className="mt-1.5 text-xs font-medium text-amber-500">{t("login.capsLock", "Caps Lock is on")}</p>
+                  )}
+                </motion.div>
+
+                <motion.div variants={rise} className="flex items-center justify-between">
+                  <label className="group flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      name="rememberMe"
+                      checked={formData.rememberMe}
+                      onChange={handleInputChange}
+                      disabled={isLoading}
+                      className="h-4 w-4 rounded border-border"
+                      style={{ accentColor: primaryColor }}
+                    />
+                    <span className="text-sm text-muted-foreground transition-colors group-hover:text-foreground">
+                      {t("login.rememberMe", "Remember me")}
+                    </span>
+                  </label>
+                  <Link to="/forgot-password" className="text-sm font-semibold hover:underline" style={{ color: highlight }}>
+                    {t("login.forgotPassword", "Forgot password?")}
+                  </Link>
+                </motion.div>
+
+                <motion.div variants={rise} whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} className="pt-2">
+                  <Button
+                    type="submit"
+                    size="lg"
+                    fullWidth
+                    isLoading={isLoading}
+                    loadingText={t("login.signingIn", "Signing in...")}
+                    className="group shadow-lg"
+                    style={{ background: brand }}
+                  >
+                    <span className="flex items-center gap-2">
+                      {t("login.signIn", "Sign In")}
+                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                    </span>
+                  </Button>
+                </motion.div>
+              </form>
+
+              <motion.p variants={rise} className="mt-6 text-center text-sm text-muted-foreground">
+                {t("login.dontHaveAccount", "Don't have an account?")}{" "}
+                <Link to="/register" className="font-bold hover:underline" style={{ color: highlight }}>
+                  {t("login.signUp", "Sign up")}
+                </Link>
+              </motion.p>
+
+              <motion.div variants={rise} className="mt-6">
+                <div className="h-px" style={{ background: `linear-gradient(90deg, transparent, ${highlight}50, transparent)` }} />
+                <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                  <Shield className="h-3.5 w-3.5" style={{ color: highlight }} />
+                  {t("login.secureLogin", "Secure Login")}
+                </p>
+              </motion.div>
             </div>
           </motion.div>
-        </motion.div>
+        </main>
       </div>
-
-      {/* ===== Bottom fade ===== */}
-      <div
-        className="absolute bottom-0 left-0 right-0 h-16 pointer-events-none z-10"
-        style={{
-          background: `linear-gradient(to top, ${isDark ? "rgba(15,10,8,0.9)" : "rgba(248,246,243,0.9)"}, transparent)`,
-        }}
-      />
-    </div>
+    </MotionConfig>
   );
 }

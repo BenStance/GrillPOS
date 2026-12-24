@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 // /features/platform/pages/PlatformSubscriptionsPage.tsx
 import { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -436,7 +437,7 @@ export default function PlatformSubscriptionsPage() {
           >
             <Card padding="none" className="overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <SortableTable className="w-full">
                   <thead>
                     <tr className="border-b border-border bg-surface-secondary/50">
                       <th className="text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide px-5 py-3.5">
@@ -578,7 +579,7 @@ export default function PlatformSubscriptionsPage() {
                       );
                     })}
                   </tbody>
-                </table>
+                </SortableTable>
               </div>
             </Card>
           </motion.div>

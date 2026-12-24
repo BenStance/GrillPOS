@@ -44,6 +44,7 @@ export type AuthSubscription = {
     code: string;
     name: string;
     features: Record<string, unknown>;
+    maximumBranches?: number | null;
   } | null;
 };
 export type AuthSession = {

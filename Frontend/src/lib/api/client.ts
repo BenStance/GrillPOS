@@ -4,6 +4,7 @@ import { environment } from "@/app/config/environment";
 import type { ApiRequestOptions, ApiResponse } from "@/types/api.types";
 import { normalizeApiError } from "./error-handler";
 import { tokenManager } from "./token-manager";
+import { useAuthStore } from "@/stores/auth.store";
 
 type TokenPayload = { accessToken: string; refreshToken?: string };
 type RetryConfig = AxiosRequestConfig & { _grillqRetried?: boolean };
@@ -54,9 +55,32 @@ client.interceptors.response.use(
             },
           },
         )
-        .then(({ data }) => {
-          tokenManager.setTokens(data.data.accessToken, data.data.refreshToken);
-          return data.data.accessToken;
+        .then(async ({ data }) => {
+          if (tokenManager.getRefreshToken() !== refreshToken)
+            throw new Error("Session changed during refresh");
+          let accessToken = data.data.accessToken;
+          const nextRefresh = data.data.refreshToken ?? refreshToken;
+          const { business, branch, user } = useAuthStore.getState();
+          // Refresh issues a user-scoped token. Restore the selected tenant
+          // before retrying an operational request with that token.
+          if (business?.id && user?.platformRole !== "PLATFORM_ADMIN") {
+            const { data: selected } = await axios.post<ApiResponse<TokenPayload>>(
+              `${environment.apiBaseUrl}/auth/select-context`,
+              { businessId: business.id, branchId: branch?.id },
+              {
+                timeout: environment.requestTimeoutMs,
+                withCredentials: true,
+                headers: { Authorization: `Bearer ${accessToken}` },
+              },
+            );
+            accessToken = selected.data.accessToken;
+          }
+          if (tokenManager.getRefreshToken() !== refreshToken)
+            throw new Error("Session changed during refresh");
+          const state = useAuthStore.getState();
+          state.setAccessToken(accessToken);
+          state.setRefreshToken(nextRefresh);
+          return accessToken;
         })
         .finally(() => {
           refreshPromise = null;
@@ -69,7 +93,8 @@ client.interceptors.response.use(
         };
         return client.request(original);
       } catch {
-        tokenManager.clear();
+        if (tokenManager.getRefreshToken() === refreshToken)
+          useAuthStore.getState().clearAuth();
       }
     }
     return Promise.reject(normalizeApiError(rawError));

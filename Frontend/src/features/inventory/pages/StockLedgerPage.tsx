@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Eye, RefreshCw } from "lucide-react";
@@ -100,7 +101,7 @@ export default function StockLedgerPage() {
       ) : (
         <Card padding="none" className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1000px]">
+            <SortableTable className="w-full min-w-[1000px]">
               <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3">Posted</th>
@@ -171,7 +172,7 @@ export default function StockLedgerPage() {
                   );
                 })}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         </Card>
       )}

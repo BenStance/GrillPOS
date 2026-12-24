@@ -1,3 +1,5 @@
+import { RequiresPlanFeature } from '../../common/decorators/requires-plan-feature.decorator.js';
+import { PlanFeatureGuard } from '../../common/guards/plan-feature.guard.js';
 import {
   Body,
   BadRequestException,
@@ -30,7 +32,8 @@ import {
 import { ShiftsService } from './shifts.service.js';
 @ApiTags('Cashier Shifts')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, TenantGuard, SubscriptionGuard, PermissionsGuard)
+@RequiresPlanFeature('shifts')
+@UseGuards(JwtAuthGuard, TenantGuard, SubscriptionGuard, PermissionsGuard, PlanFeatureGuard)
 @Controller('shifts')
 export class ShiftsController {
   constructor(private s: ShiftsService) {}

@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -27,8 +28,11 @@ import { branchesApi } from "@/features/branches/api/branches.api";
 import { multiBranchApi } from "../api/multi-branch.api";
 type Row = Record<string, any>;
 type Dialog = "group" | "assign" | "policy" | "view" | null;
-const unwrap = (v: any): Row[] =>
-  v?.data?.items ?? v?.data ?? v?.items ?? v ?? [];
+const unwrap = (value: any): Row[] => {
+  const data = value?.data ?? value;
+  if (Array.isArray(data)) return Array.isArray(data[0]) ? data[0] : data;
+  return Array.isArray(data?.items) ? data.items : [];
+};
 const areas = [
   {
     key: "central_products",
@@ -287,7 +291,7 @@ export default function MultiBranchWorkspace({
         </div>
         {branches.length ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[780px]">
+            <SortableTable className="w-full min-w-[780px]">
               <thead className="bg-surface-secondary/70 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3.5">Branch</th>
@@ -339,7 +343,7 @@ export default function MultiBranchWorkspace({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         ) : (
           <div className="p-8">

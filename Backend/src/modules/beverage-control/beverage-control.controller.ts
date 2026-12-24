@@ -1,3 +1,5 @@
+import { RequiresPlanFeature } from '../../common/decorators/requires-plan-feature.decorator.js';
+import { PlanFeatureGuard } from '../../common/guards/plan-feature.guard.js';
 import {
   Body,
   Controller,
@@ -24,12 +26,14 @@ import type { AuthUser } from '../../common/interfaces/auth-user.interface.js';
 import { BeverageControlService } from './beverage-control.service.js';
 @ApiTags('Beverage Control')
 @ApiBearerAuth()
+@RequiresPlanFeature('beverage_control')
 @UseGuards(
   JwtAuthGuard,
   TenantGuard,
   SubscriptionGuard,
   BranchAccessGuard,
   PermissionsGuard,
+  PlanFeatureGuard,
 )
 @Controller()
 export class BeverageControlController {
@@ -112,6 +116,31 @@ export class BeverageControlController {
   @Permissions('beverage_control.view')
   openList(@CurrentBusiness() b: string, @CurrentBranch() br: string | null) {
     return this.s.listOpen(b, br);
+  }
+  @Get('beverage/stock') @Permissions('beverage_control.view') stock(
+    @CurrentBusiness() b: string,
+    @CurrentBranch() br: string | null,
+  ) {
+    return this.s.stock(b, this.branch(br));
+  }
+  @Get('beverage/measurements')
+  @Permissions('beverage_control.view')
+  measurements(
+    @CurrentBusiness() b: string,
+    @CurrentBranch() br: string | null,
+  ) {
+    return this.s.measurements(b, this.branch(br));
+  }
+  @Post('beverage/open-containers/:id/usage')
+  @Permissions('beverage_control.consume')
+  usage(
+    @CurrentBusiness() b: string,
+    @CurrentBranch() br: string | null,
+    @CurrentUser() u: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() d: any,
+  ) {
+    return this.s.recordUsage(b, this.branch(br), u, id, d);
   }
   @Post('beverage/open-containers') @Permissions('beverage_control.open') open(
     @CurrentBusiness() b: string,

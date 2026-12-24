@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { createId } from "@/lib/random-id";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -520,7 +521,7 @@ export default function CurrentShiftPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px]">
+            <SortableTable className="w-full min-w-[760px]">
               <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3">Date / Time</th>
@@ -551,7 +552,7 @@ export default function CurrentShiftPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         )}
       </Card>
@@ -780,7 +781,7 @@ function ClosedResultModal({
             <dt>Notes</dt>
             <dd>{shift.closing_notes || "—"}</dd>
           </dl>
-          <table>
+          <SortableTable>
             <thead>
               <tr>
                 <th>Method</th>
@@ -799,7 +800,7 @@ function ClosedResultModal({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortableTable>
         </section>
       )}
     </>
@@ -900,7 +901,7 @@ function PaymentSummary({ summaries }: { summaries: ShiftPaymentSummary[] }) {
     );
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[520px]">
+      <SortableTable className="w-full min-w-[520px]">
         <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
           <tr>
             <th className="px-5 py-3">Payment Method</th>
@@ -917,7 +918,7 @@ function PaymentSummary({ summaries }: { summaries: ShiftPaymentSummary[] }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </SortableTable>
     </div>
   );
 }
@@ -942,7 +943,7 @@ function PaymentHistory({
   return (
     <>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[850px]">
+        <SortableTable className="w-full min-w-[850px]">
           <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
             <tr>
               <th className="px-5 py-3">Received</th>
@@ -975,7 +976,7 @@ function PaymentHistory({
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortableTable>
       </div>
       {history.pagination.totalPages > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3">

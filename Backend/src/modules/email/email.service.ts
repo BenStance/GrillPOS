@@ -42,14 +42,18 @@ export class EmailService {
   async send(
     to: string,
     template: { subject: string; text: string; html: string },
+    options?: { requireDelivery?: boolean },
   ): Promise<boolean> {
     const maskedRecipient = to.replace(/(^.).*(@.*$)/, '$1***$2');
     try {
-      await this.transporter.sendMail({
+      const result = await this.transporter.sendMail({
         from: process.env.EMAIL_FROM,
         to,
         ...template,
       });
+      if (!result.accepted?.length) {
+        throw new Error('SMTP server did not accept the recipient');
+      }
       this.logger.log(`Email delivered to ${maskedRecipient}`);
       return true;
     } catch (error) {
@@ -64,7 +68,7 @@ export class EmailService {
         );
         this.logger.log(`Subject: ${template.subject}`);
         this.logger.log(template.text);
-        return true;
+        return !options?.requireDelivery;
       }
 
       return false;

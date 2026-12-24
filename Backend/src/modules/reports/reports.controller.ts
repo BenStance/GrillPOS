@@ -13,7 +13,7 @@ import { ReportFilterDto } from './report-filter.dto.js';
 import { ReportsService } from './reports.service.js';
 @ApiTags('Basic Reporting')
 @ApiBearerAuth()
-@RequiresPlanFeature('reporting')
+@RequiresPlanFeature('basic_reporting')
 @UseGuards(
   JwtAuthGuard,
   TenantGuard,
@@ -218,6 +218,7 @@ export class ReportsController {
     return this.s.cashMovements(b, this.branch(br), q);
   }
   @Get('profitability/summary')
+  @RequiresPlanFeature('advanced_reporting')
   @Permissions('reports.profitability.view', 'reports.inventory_costs.view')
   profit(
     @CurrentBusiness() b: string,
@@ -227,6 +228,7 @@ export class ReportsController {
     return this.s.profitability(b, this.branch(br), q);
   }
   @Get('profitability/by-product')
+  @RequiresPlanFeature('advanced_reporting')
   @Permissions('reports.profitability.view', 'reports.inventory_costs.view')
   profitProduct(
     @CurrentBusiness() b: string,
@@ -236,6 +238,7 @@ export class ReportsController {
     return this.s.salesProduct(b, this.branch(br), q);
   }
   @Get('profitability/by-category')
+  @RequiresPlanFeature('advanced_reporting')
   @Permissions('reports.profitability.view', 'reports.inventory_costs.view')
   profitCategory(
     @CurrentBusiness() b: string,
@@ -245,6 +248,7 @@ export class ReportsController {
     return this.s.salesProduct(b, this.branch(br), q, true);
   }
   @Get('profitability/by-branch')
+  @RequiresPlanFeature('advanced_reporting')
   @Permissions('reports.profitability.view', 'reports.inventory_costs.view')
   profitBranch(
     @CurrentBusiness() b: string,
@@ -254,6 +258,7 @@ export class ReportsController {
     return this.s.profitability(b, this.branch(br), q);
   }
   @Get('recipes/cost')
+  @RequiresPlanFeature('advanced_reporting')
   @Permissions('recipe_costs.view')
   recipeCosts(
     @CurrentBusiness() b: string,

@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { createId } from "@/lib/random-id";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -277,7 +278,7 @@ export default function RecipeDetailsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px]">
+            <SortableTable className="w-full min-w-[920px]">
               <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Product</th>
@@ -370,7 +371,7 @@ export default function RecipeDetailsPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         )}
       </Card>

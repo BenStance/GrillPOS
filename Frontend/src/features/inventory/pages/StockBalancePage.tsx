@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Boxes, RefreshCw, Search } from "lucide-react";
@@ -137,7 +138,7 @@ export default function StockBalancePage() {
       ) : (
         <Card padding="none" className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px]">
+            <SortableTable className="w-full min-w-[980px]">
               <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3">Product</th>
@@ -218,7 +219,7 @@ export default function StockBalancePage() {
                   );
                 })}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         </Card>
       )}

@@ -1,3 +1,5 @@
+import { RequiresPlanFeature } from '../../common/decorators/requires-plan-feature.decorator.js';
+import { PlanFeatureGuard } from '../../common/guards/plan-feature.guard.js';
 import {
   Body,
   Controller,
@@ -24,13 +26,13 @@ import type { AuthUser } from '../../common/interfaces/auth-user.interface.js';
 import { ControlledConsumptionService } from './controlled-consumption.service.js';
 @ApiTags('Controlled Consumption')
 @ApiBearerAuth()
+@RequiresPlanFeature('loss_control')
 @UseGuards(
   JwtAuthGuard,
   TenantGuard,
   SubscriptionGuard,
   BranchAccessGuard,
-  PermissionsGuard,
-)
+  PermissionsGuard, PlanFeatureGuard,)
 @Controller()
 export class ControlledConsumptionController {
   constructor(private s: ControlledConsumptionService) {}

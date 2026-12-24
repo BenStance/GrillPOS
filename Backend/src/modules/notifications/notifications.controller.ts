@@ -1,3 +1,5 @@
+import { RequiresPlanFeature } from '../../common/decorators/requires-plan-feature.decorator.js';
+import { PlanFeatureGuard } from '../../common/guards/plan-feature.guard.js';
 import {
   Body,
   Controller,
@@ -25,7 +27,8 @@ import { NotificationsService } from './notifications.service.js';
 
 @ApiTags('Notifications')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, TenantGuard, SubscriptionGuard, PermissionsGuard)
+@RequiresPlanFeature('notifications')
+@UseGuards(JwtAuthGuard, TenantGuard, SubscriptionGuard, PermissionsGuard, PlanFeatureGuard)
 @Controller()
 export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}

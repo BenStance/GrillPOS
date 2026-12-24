@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -24,6 +25,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Pagination } from "@/components/common/Pagination";
 import { useToast } from "@/components/ui/Toast";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useAuthContext } from "@/features/auth/context/AuthContext";
 import { branchesApi } from "../api/branches.api";
 type Row = Record<string, any>;
 type Mode = "create" | "edit" | "view" | "location" | "location-edit" | null;
@@ -60,6 +62,7 @@ const unwrap = (value: any): Row[] => {
 export default function BranchListPage() {
   const { showToast } = useToast();
   const { hasPermission } = usePermissions();
+  const { user, refreshProfile } = useAuthContext();
   const canManage = hasPermission("branches.manage");
   const canManageLocations = hasPermission("stock_locations.manage");
   const client = useQueryClient();
@@ -87,6 +90,9 @@ export default function BranchListPage() {
     enabled: mode === "view" && !!selected,
   });
   const all = useMemo(() => unwrap(branches.data), [branches.data]);
+  const activeBranchCount = all.filter((item) => item.status === "ACTIVE").length;
+  const branchLimit = user?.subscription?.plan?.maximumBranches;
+  const atBranchLimit = typeof branchLimit === "number" && activeBranchCount >= branchLimit;
   const filtered = useMemo(
     () =>
       all.filter(
@@ -133,7 +139,7 @@ export default function BranchListPage() {
     onSuccess: async () => {
       showToast(selected ? "Branch updated" : "Branch created", "success");
       close();
-      await refresh();
+      await Promise.all([refresh(), refreshProfile().catch(() => undefined)]);
     },
     onError: (e: any) =>
       showToast(e?.message ?? "Could not save branch", "error"),
@@ -147,7 +153,7 @@ export default function BranchListPage() {
           }),
     onSuccess: async () => {
       showToast("Branch updated", "success");
-      await refresh();
+      await Promise.all([refresh(), refreshProfile().catch(() => undefined)]);
     },
     onError: (e: any) =>
       showToast(e?.message ?? "Could not update branch", "error"),
@@ -212,24 +218,29 @@ export default function BranchListPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => branches.refetch()}
+              onClick={() => void Promise.all([branches.refetch(), refreshProfile().catch(() => undefined)])}
             >
               <RefreshCw className="h-4 w-4" /> Refresh
             </Button>
             {canManage && (
-              <Button onClick={() => open("create")}>
+              <Button disabled={atBranchLimit} onClick={() => open("create")}>
                 <Plus className="h-4 w-4" /> New branch
               </Button>
             )}
           </div>
         }
       />
+      {canManage && atBranchLimit && (
+        <Alert variant="warning">
+          Your {user?.subscription?.plan?.name} subscription allows {branchLimit} active {branchLimit === 1 ? "branch" : "branches"}. You have reached this limit.
+        </Alert>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric icon={Building2} label="Total branches" value={all.length} />
         <Metric
           icon={ToggleLeft}
           label="Active branches"
-          value={all.filter((x) => x.status === "ACTIVE").length}
+          value={typeof branchLimit === "number" ? `${activeBranchCount} / ${branchLimit}` : activeBranchCount}
         />
         <Metric
           icon={Star}
@@ -281,7 +292,7 @@ export default function BranchListPage() {
               title="No branches found"
               description="Create a branch to begin configuring your operating locations."
               action={
-                canManage
+                canManage && !atBranchLimit
                   ? { label: "Create branch", onClick: () => open("create") }
                   : undefined
               }
@@ -289,7 +300,7 @@ export default function BranchListPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px]">
+            <SortableTable className="w-full min-w-[850px]">
               <thead className="bg-surface-secondary/70 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3.5">Branch</th>
@@ -363,7 +374,7 @@ export default function BranchListPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         )}
         {filtered.length > pageSize && (

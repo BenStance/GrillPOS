@@ -58,6 +58,7 @@ export type InventoryLine = {
 };
 export type InventoryDocument = {
   id: string;
+  branch_id?: string;
   documentNumber: string;
   document_number?: string;
   status: DocumentStatus;
@@ -81,6 +82,7 @@ export type InventoryDocument = {
   lines?: InventoryLine[];
 };
 export type DocumentFilters = {
+  branchId?: string;
   page?: number;
   limit?: number;
   status?: string;

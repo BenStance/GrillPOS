@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { createId } from "@/lib/random-id";
 // /features/platform/pages/PlatformTrialsPage.tsx
 import { useEffect, useMemo, useState } from "react";
@@ -424,7 +425,7 @@ export default function PlatformTrialsPage() {
           >
             <Card padding="none" className="overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <SortableTable className="w-full">
                   <thead>
                     <tr className="border-b border-border bg-surface-secondary/50">
                       <th className="text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide px-5 py-3.5">
@@ -553,7 +554,7 @@ export default function PlatformTrialsPage() {
                       );
                     })}
                   </tbody>
-                </table>
+                </SortableTable>
               </div>
             </Card>
           </motion.div>

@@ -323,6 +323,39 @@ export class SalesService {
             price.source,
           ],
         );
+        // Explicitly linked serving sizes reserve liquid volume instead of a sealed unit.
+        const [pour] = await m.query(
+          `SELECT ps.product_id,ps.base_volume_ml,coalesce(st.stock_location_id,pb.preferred_stock_location_id) stock_location_id
+           FROM beverage_pour_sizes ps JOIN beverage_product_configs c ON c.product_id=ps.product_id AND c.business_id=ps.business_id AND c.is_active AND c.control_type='POUR_CONTROLLED'
+           LEFT JOIN preparation_stations st ON st.id=$3 AND st.branch_id=$4
+           LEFT JOIN product_branches pb ON pb.product_id=ps.product_id AND pb.branch_id=$4
+           WHERE ps.business_id=$1 AND ps.menu_item_id=$2 AND ps.is_active AND NOT EXISTS(SELECT 1 FROM recipes WHERE menu_item_id=$2 AND is_active) ORDER BY ps.created_at,ps.id LIMIT 1`,
+          [b, l.menu_item_id, l.preparation_station_id, o.branch_id],
+        );
+        if (pour) {
+          if (!pour.stock_location_id)
+            throw new UnprocessableEntityException(
+              `No beverage stock location for ${l.description}`,
+            );
+          await m.query(
+            `SELECT id FROM beverage_product_configs WHERE business_id=$1 AND product_id=$2 FOR UPDATE`,
+            [b, pour.product_id],
+          );
+          const volume = Number(l.quantity) * Number(pour.base_volume_ml);
+          const [balance] = await m.query(
+            `SELECT coalesce((SELECT sum(expected_remaining_volume_ml) FROM open_beverage_containers WHERE business_id=$1 AND branch_id=$2 AND product_id=$3 AND stock_location_id=$4 AND status='OPEN'),0) - coalesce((SELECT sum(volume_ml) FROM beverage_volume_reservations WHERE product_id=$3 AND stock_location_id=$4 AND status='ACTIVE'),0) available`,
+            [b, o.branch_id, pour.product_id, pour.stock_location_id],
+          );
+          if (Number(balance.available) < volume)
+            throw new UnprocessableEntityException(
+              `Insufficient open beverage volume for ${l.description}. Open a container first.`,
+            );
+          await m.query(
+            `INSERT INTO beverage_volume_reservations(sales_order_line_id,product_id,stock_location_id,volume_ml) VALUES($1,$2,$3,$4)`,
+            [l.id, pour.product_id, pour.stock_location_id, volume],
+          );
+          continue;
+        }
         const reqs = await m.query(
           `SELECT coalesce(ing.product_id,l.product_id)product_id,coalesce(ps.stock_location_id,pb.preferred_stock_location_id)stock_location_id,round(CASE WHEN ing.id IS NULL THEN l.quantity ELSE l.quantity*ing.base_quantity*(1+ing.wastage_percentage/100)/rc.output_quantity END,4)qty FROM sales_order_lines l LEFT JOIN recipes rc ON rc.menu_item_id=l.menu_item_id AND rc.is_active LEFT JOIN recipe_ingredients ing ON ing.recipe_id=rc.id LEFT JOIN preparation_stations ps ON ps.id=l.preparation_station_id LEFT JOIN product_branches pb ON pb.product_id=coalesce(ing.product_id,l.product_id)AND pb.branch_id=$2 WHERE l.id=$1 ORDER BY coalesce(ps.stock_location_id,pb.preferred_stock_location_id),coalesce(ing.product_id,l.product_id)`,
           [l.id, o.branch_id],
@@ -475,6 +508,10 @@ export class SalesService {
   }
 
   async releaseLine(m: EntityManager, b: string, id: string) {
+    await m.query(
+      `UPDATE beverage_volume_reservations r SET status='RELEASED',released_at=now() FROM sales_order_lines l WHERE r.sales_order_line_id=l.id AND l.business_id=$1 AND l.id=$2 AND r.status='ACTIVE'`,
+      [b, id],
+    );
     const rows = await m.query(
       `SELECT r.*,ib.id balance_id FROM sales_inventory_reservations r JOIN inventory_balances ib ON ib.business_id=r.business_id AND ib.stock_location_id=r.stock_location_id AND ib.product_id=r.product_id WHERE r.sales_order_line_id=$1 AND r.business_id=$2 AND r.status='ACTIVE' ORDER BY r.stock_location_id,r.product_id FOR UPDATE OF r,ib`,
       [id, b],
@@ -740,6 +777,66 @@ export class SalesService {
       const [zero] = await m.query(`SELECT $1::numeric=0 ok`, [t.balance_due]);
       if (t.status !== 'PAID' || !zero.ok)
         throw new ConflictException('Tab must be fully paid before closing');
+      const liquidReservations = await m.query(
+        `SELECT r.* FROM beverage_volume_reservations r JOIN sales_order_lines l ON l.id=r.sales_order_line_id JOIN sales_orders o ON o.id=l.sales_order_id WHERE o.sales_tab_id=$1 AND o.business_id=$2 AND r.status='ACTIVE' ORDER BY r.product_id,r.stock_location_id,r.id FOR UPDATE OF r`,
+        [id, b],
+      );
+      for (const reservation of liquidReservations) {
+        await m.query(
+          `SELECT id FROM beverage_product_configs WHERE business_id=$1 AND product_id=$2 FOR UPDATE`,
+          [b, reservation.product_id],
+        );
+        const bottles = await m.query(
+          `SELECT * FROM open_beverage_containers WHERE business_id=$1 AND branch_id=$2 AND product_id=$3 AND stock_location_id=$4 AND status='OPEN' ORDER BY opened_at,id FOR UPDATE`,
+          [
+            b,
+            t.branch_id,
+            reservation.product_id,
+            reservation.stock_location_id,
+          ],
+        );
+        let remaining = Number(reservation.volume_ml);
+        for (const bottle of bottles) {
+          if (remaining <= 0.000001) break;
+          const take = Math.min(
+            remaining,
+            Number(bottle.expected_remaining_volume_ml),
+          );
+          if (take <= 0) continue;
+          const next = Math.max(
+            0,
+            Number(bottle.expected_remaining_volume_ml) - take,
+          );
+          await m.query(
+            `UPDATE open_beverage_containers SET expected_remaining_volume_ml=$2,remaining_cost=round($2::numeric*unit_cost_per_ml,2),status=CASE WHEN $2::numeric<=0.000001 THEN 'EMPTY'::open_container_status ELSE status END,closed_at=CASE WHEN $2::numeric<=0.000001 THEN now() ELSE closed_at END,closed_by=CASE WHEN $2::numeric<=0.000001 THEN $3 ELSE closed_by END,version=version+1,updated_at=now() WHERE id=$1`,
+            [bottle.id, next, u],
+          );
+          await m.query(
+            `INSERT INTO beverage_consumption_entries(business_id,branch_id,stock_location_id,open_container_id,product_id,consumption_type,source_type,source_id,source_line_id,expected_volume_ml,actual_volume_ml,cost_amount,created_by) VALUES($1,$2,$3,$4,$5,'SALE','SALES_TAB',$6,$7,$8,$8,round($8::numeric*$9::numeric,2),$10)`,
+            [
+              b,
+              t.branch_id,
+              reservation.stock_location_id,
+              bottle.id,
+              reservation.product_id,
+              id,
+              reservation.sales_order_line_id,
+              take,
+              bottle.unit_cost_per_ml,
+              u,
+            ],
+          );
+          remaining -= take;
+        }
+        if (remaining > 0.000001)
+          throw new ConflictException(
+            'Insufficient open beverage volume to close tab',
+          );
+        await m.query(
+          `UPDATE beverage_volume_reservations SET status='CONSUMED',consumed_at=now() WHERE id=$1`,
+          [reservation.id],
+        );
+      }
       const reservations = await m.query(
         `SELECT r.*,ib.id balance_id,ib.average_unit_cost FROM sales_inventory_reservations r JOIN inventory_balances ib ON ib.business_id=r.business_id AND ib.stock_location_id=r.stock_location_id AND ib.product_id=r.product_id WHERE r.sales_tab_id=$1 AND r.status='ACTIVE' ORDER BY r.stock_location_id,r.product_id FOR UPDATE OF r,ib`,
         [id],

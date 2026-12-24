@@ -32,7 +32,7 @@ export class BranchesService {
       const repo = m.getRepository(Branch);
       const code = (await this.numbers.nextIfConfigured(m, businessId, null, 'BRANCH') ?? dto.code)?.toUpperCase();
       if (!code) throw new UnprocessableEntityException('Branch code is required when no number series is configured');
-      if (await repo.existsBy({ businessId, code }))
+      if (await repo.exists({ where: { businessId, code }, withDeleted: true }))
         throw new ConflictException('Branch code already exists');
       const count = await repo.countBy({
         businessId,
@@ -100,27 +100,28 @@ export class BranchesService {
     id: string,
     status: BranchStatus,
   ) {
-    const branch = await this.get(businessId, id);
-    if (status === BranchStatus.INACTIVE) {
-      if (branch.isMainBranch)
-        throw new UnprocessableEntityException('Set another main Branch first');
-      if (
-        (await this.branches.countBy({
-          businessId,
-          status: BranchStatus.ACTIVE,
-        })) <= 1
-      )
-        throw new UnprocessableEntityException(
-          'The only active Branch cannot be deactivated',
-        );
-    }
-    branch.status = status;
-    await this.branches.save(branch);
+    const branch = await this.db.transaction(async (m) => {
+      await m.query('SELECT id FROM businesses WHERE id=$1 FOR UPDATE', [businessId]);
+      const repo = m.getRepository(Branch);
+      const branch = await repo.findOneBy({ businessId, id });
+      if (!branch) throw new NotFoundException('Branch not found');
+      if (branch.status === status) return branch;
+      if (status === BranchStatus.ACTIVE) {
+        await this.subs.assertBranchCapacity(m, businessId);
+      } else {
+        if (branch.isMainBranch)
+          throw new UnprocessableEntityException('Set another main Branch first');
+        if ((await repo.countBy({ businessId, status: BranchStatus.ACTIVE })) <= 1)
+          throw new UnprocessableEntityException('The only active Branch cannot be deactivated');
+      }
+      branch.status = status;
+      return repo.save(branch);
+    });
     await this.audit.record({
       businessId,
       branchId: id,
       userId,
-      action: 'BRANCH_DEACTIVATED',
+      action: status === BranchStatus.ACTIVE ? 'BRANCH_ACTIVATED' : 'BRANCH_DEACTIVATED',
       entityType: 'Branch',
       entityId: id,
     });

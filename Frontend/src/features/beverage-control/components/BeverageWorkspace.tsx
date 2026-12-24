@@ -1,5 +1,11 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
   Activity,
@@ -27,10 +33,20 @@ import { branchesApi } from "@/features/branches/api/branches.api";
 import { productsApi } from "@/features/products/api/products.api";
 import { beverageControlApi } from "../api/beverage-control.api";
 import { unitsApi } from "@/features/products/api/units.api";
+import { unwrapLocations } from "@/features/inventory/components/InventoryFields";
+import { menusApi } from "@/features/menus/api/menus.api";
+import { menuKeys } from "@/features/menus/api/menus.keys";
 
 type View = "overview" | "open" | "opening" | "pours" | "consumption";
 type Mode =
-  "open" | "config" | "config-edit" | "pour" | "measure" | "close" | null;
+  | "open"
+  | "config"
+  | "config-edit"
+  | "pour"
+  | "measure"
+  | "usage"
+  | "close"
+  | null;
 type Row = Record<string, any>;
 
 export function BeverageWorkspace({ view = "overview" }: { view?: View }) {
@@ -42,6 +58,39 @@ export function BeverageWorkspace({ view = "overview" }: { view?: View }) {
   const [mode, setMode] = useState<Mode>(null);
   const [selected, setSelected] = useState<Row | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
+  const [section, setSection] = useState<
+    "service" | "stock" | "setup" | "checks" | "history"
+  >("service");
+  const [search, setSearch] = useState("");
+  const menuQuery = useQuery({
+    queryKey: menuKeys.list,
+    queryFn: ({ signal }) => menusApi.menus({ signal }),
+    enabled: mode === "pour" && hasPermission("menus.view"),
+  });
+  const menus = menuQuery.data?.data ?? [];
+  const menuQueries = useQueries({
+    queries: menus.map((menu) => ({
+      queryKey: menuKeys.items(menu.id),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        menusApi.items(menu.id, { signal }),
+      enabled: mode === "pour",
+    })),
+  });
+  const menuItems = menuQueries.flatMap((query, index) =>
+    (query.data?.data ?? [])
+      .filter((item) => item.isActive)
+      .map((item) => ({ ...item, menuName: menus[index].name })),
+  );
+  const stock = useQuery({
+    queryKey: ["beverage", "stock", branchId],
+    queryFn: ({ signal }) => beverageControlApi.stock({ signal }),
+    enabled: !!branchId && view === "overview",
+  });
+  const measurements = useQuery({
+    queryKey: ["beverage", "measurements", branchId],
+    queryFn: ({ signal }) => beverageControlApi.measurements({ signal }),
+    enabled: !!branchId && view === "overview",
+  });
   const configs = useQuery({
     queryKey: ["beverage", "configs"],
     queryFn: ({ signal }) => beverageControlApi.configs({ signal }),
@@ -82,8 +131,19 @@ export function BeverageWorkspace({ view = "overview" }: { view?: View }) {
   const activeConfigs = (configs.data?.data ?? []).filter(
     (c) => c.is_active !== false,
   );
+  const activeLocations = unwrapLocations(locations.data?.data).filter(
+    (location) => !location.status || location.status === "ACTIVE",
+  );
   const rows = containers.data?.data ?? [];
   const entries = consumption.data?.data ?? [];
+  const openRows = rows.filter((row) => row.status === "OPEN");
+  const matches = (row: Row) =>
+    [row.product_name, row.container_reference, row.location_name].some(
+      (value) =>
+        String(value ?? "")
+          .toLowerCase()
+          .includes(search.toLowerCase()),
+    );
   const invalidate = () => client.invalidateQueries({ queryKey: ["beverage"] });
   const action = useMutation({
     mutationFn: async () => {
@@ -125,8 +185,8 @@ export function BeverageWorkspace({ view = "overview" }: { view?: View }) {
           containerReference: form.containerReference || undefined,
           batchNumber: form.batchNumber || undefined,
         });
-      if (mode === "pour")
-        return beverageControlApi.createPour(form.productId, {
+      if (mode === "pour") {
+        const payload = {
           code: form.code,
           name: form.name,
           volume: Number(form.volume),
@@ -136,7 +196,12 @@ export function BeverageWorkspace({ view = "overview" }: { view?: View }) {
               ?.baseUnitId,
           baseVolumeMl: Number(form.baseVolumeMl),
           isDefault: form.isDefault === "true",
-        });
+          menuItemId: form.menuItemId || null,
+        };
+        return selected?.id
+          ? beverageControlApi.editPour(form.productId, selected.id, payload)
+          : beverageControlApi.createPour(form.productId, payload);
+      }
       if (mode === "measure")
         return beverageControlApi.measure(selected!.id, {
           measurementMethod:
@@ -154,8 +219,14 @@ export function BeverageWorkspace({ view = "overview" }: { view?: View }) {
         });
       if (mode === "close")
         return beverageControlApi.close(selected!.id, {
-          status: form.status || "DISCARDED",
+          status: form.status || "EMPTY",
           reason: form.reason || undefined,
+        });
+      if (mode === "usage")
+        return beverageControlApi.recordUsage(selected!.id, {
+          volumeMl: Number(form.volumeMl),
+          consumptionType: form.consumptionType || "SPILLAGE",
+          reason: form.reason,
         });
     },
     onSuccess: async () => {
@@ -203,9 +274,25 @@ export function BeverageWorkspace({ view = "overview" }: { view?: View }) {
             ),
             stockLocationId: record.default_open_location_id ?? "",
           }
-        : record
-          ? { measurementMethod: record.config_method ?? "EXACT_VOLUME" }
-          : {},
+        : next === "pour" && record
+          ? {
+              productId: record.product_id,
+              code: record.code ?? "",
+              name: record.name ?? "",
+              volume: String(record.volume ?? ""),
+              volumeUnitId: record.volume_unit_id ?? "",
+              baseVolumeMl: String(record.base_volume_ml ?? ""),
+              menuItemId: record.menu_item_id ?? "",
+              isDefault: String(record.is_default === true),
+            }
+          : next === "open" && record
+            ? {
+                productId: record.product_id,
+                stockLocationId: record.stock_location_id,
+              }
+            : record
+              ? { measurementMethod: record.config_method ?? "EXACT_VOLUME" }
+              : {},
     );
     setMode(next);
   };
@@ -248,23 +335,26 @@ export function BeverageWorkspace({ view = "overview" }: { view?: View }) {
         configs={activeConfigs}
         canManage={hasPermission("beverage_control.manage")}
         onCreate={(productId) => open("pour", { product_id: productId })}
+        onEdit={(record) => open("pour", record)}
       />
     ) : view === "consumption" ? (
       <ConsumptionList entries={entries} />
     ) : view === "opening" ? null : (
       <ContainerList
-        rows={rows.filter((row: Row) => row.status === "OPEN")}
+        rows={openRows.filter(matches)}
         onMeasure={(row) => open("measure", row)}
         onClose={(row) => open("close", row)}
         canMeasure={hasPermission("beverage_control.measure")}
         canClose={hasPermission("beverage_control.close")}
+        canConsume={hasPermission("beverage_control.consume")}
+        onUsage={(row) => open("usage", row)}
       />
     );
   return (
     <div className="space-y-6 pb-10">
       <PageHeader
         title={title}
-        subtitle="Control sealed stock, open containers, pours and measured consumption."
+        subtitle={`${branch?.name ?? "Selected branch"} · Manage sealed stock, containers, serving sizes and physical checks.`}
         icon={<GlassWater className="h-6 w-6" />}
         actions={
           <div className="flex gap-2">
@@ -297,22 +387,106 @@ export function BeverageWorkspace({ view = "overview" }: { view?: View }) {
         }
       />
       {view === "overview" && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Metric label="Configured beverages" value={activeConfigs.length} />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Metric
+            label="Sealed units available"
+            value={(stock.data?.data ?? []).reduce(
+              (sum, row) => sum + Number(row.sealed_available),
+              0,
+            )}
+          />
           <Metric
             label="Open containers"
             value={rows.filter((row: Row) => row.status === "OPEN").length}
           />
-          <Metric label="Consumption entries" value={entries.length} />
+          <Metric
+            label="Expected open volume (ml)"
+            value={openRows.reduce(
+              (sum, row) => sum + Number(row.expected_remaining_volume_ml),
+              0,
+            )}
+          />
+          <Metric
+            label="Open containers with measured shortage"
+            value={
+              openRows.filter(
+                (row) => Number((row as Row).variance_volume_ml) < 0,
+              ).length
+            }
+          />
         </div>
       )}
       {view === "overview" && (
+        <Card className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ["service", "In service"],
+                ["stock", "Sealed stock"],
+                ["setup", "Product setup & pours"],
+                ["checks", "Measurement history"],
+                ["history", "Closed containers"],
+              ] as const
+            ).map(([id, label]) => (
+              <Button
+                key={id}
+                variant={section === id ? "primary" : "outline"}
+                size="sm"
+                onClick={() => {
+                  setSection(id);
+                  setSearch("");
+                }}
+              >
+                {label}
+              </Button>
+            ))}
+            <Link to="/beverage-control/consumption">
+              <Button variant="outline" size="sm">
+                Consumption log
+              </Button>
+            </Link>
+          </div>
+          <Input
+            label="Search beverage, reference or location"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </Card>
+      )}
+      {view === "overview" && section === "setup" && (
         <ConfigurationList
-          configs={configs.data?.data ?? []}
+          configs={(configs.data?.data ?? []).filter(matches)}
           canManage={hasPermission("beverage_control.manage")}
           onEdit={(record) => open("config-edit", record)}
           onToggle={(record) => configStatus.mutate(record)}
           pending={configStatus.isPending}
+        />
+      )}
+      {view === "overview" && section === "setup" && (
+        <PourList
+          configs={activeConfigs.filter(matches)}
+          canManage={hasPermission("beverage_control.manage")}
+          onCreate={(productId) => open("pour", { product_id: productId })}
+          onEdit={(record) => open("pour", record)}
+        />
+      )}
+      {view === "overview" && section === "stock" && (
+        <StockTable
+          rows={(stock.data?.data ?? []).filter(matches)}
+          onOpen={(row) => open("open", row)}
+          canOpen={hasPermission("beverage_control.open")}
+          loading={stock.isLoading}
+        />
+      )}
+      {view === "overview" && section === "checks" && (
+        <MeasurementTable
+          rows={(measurements.data?.data ?? []).filter(matches)}
+          loading={measurements.isLoading}
+        />
+      )}
+      {view === "overview" && section === "history" && (
+        <ClosedTable
+          rows={rows.filter((row) => row.status !== "OPEN" && matches(row))}
         />
       )}
       {view === "opening" && (
@@ -375,14 +549,15 @@ export function BeverageWorkspace({ view = "overview" }: { view?: View }) {
         containers.error ||
         consumption.error ||
         products.error ||
-        locations.error) && (
+        locations.error ||
+        stock.error ||
+        measurements.error) && (
         <Alert variant="error">
           Some beverage data could not be loaded. Refresh the page and try
           again.
         </Alert>
       )}
-      {content}
-      {view === "overview" && <WorkflowLinks />}
+      {(view !== "overview" || section === "service") && content}
       <BeverageModal
         mode={mode}
         form={form}
@@ -394,9 +569,16 @@ export function BeverageWorkspace({ view = "overview" }: { view?: View }) {
               (config) => config.product_id === product.id,
             ) || product.id === selected?.product_id,
         )}
-        locations={(locations.data?.data ?? []) as Row[]}
+        locations={activeLocations}
         units={units.data?.data ?? []}
-        configs={activeConfigs}
+        configs={
+          mode === "open"
+            ? activeConfigs.filter(
+                (config) => config.control_type === "POUR_CONTROLLED",
+              )
+            : activeConfigs
+        }
+        menuItems={menuItems}
         pending={action.isPending}
         onClose={close}
         onSave={() => action.mutate()}
@@ -437,7 +619,7 @@ function ConfigurationList({
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm">
+          <SortableTable className="w-full min-w-[720px] text-sm">
             <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Beverage</th>
@@ -492,7 +674,7 @@ function ConfigurationList({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortableTable>
         </div>
       )}
     </Card>
@@ -505,12 +687,16 @@ function ContainerList({
   onClose,
   canMeasure,
   canClose,
+  canConsume,
+  onUsage,
 }: {
   rows: Row[];
   onMeasure: (row: Row) => void;
   onClose: (row: Row) => void;
   canMeasure: boolean;
   canClose: boolean;
+  canConsume: boolean;
+  onUsage: (row: Row) => void;
 }) {
   return (
     <Card padding="none" className="overflow-hidden">
@@ -524,13 +710,14 @@ function ContainerList({
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px]">
+          <SortableTable className="w-full min-w-[760px]">
             <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-5 py-3">Beverage</th>
                 <th className="px-5 py-3">Reference</th>
                 <th className="px-5 py-3 text-right">Expected ml</th>
-                <th className="px-5 py-3 text-right">Measured ml</th>
+                <th className="px-5 py-3 text-right">Last check</th>
+                <th className="px-5 py-3 text-right">Check variance (ml)</th>
                 <th className="px-5 py-3">Opened</th>
                 <th className="px-5 py-3 text-right">Actions</th>
               </tr>
@@ -540,21 +727,63 @@ function ContainerList({
                 <tr key={row.id}>
                   <td className="px-5 py-4 font-semibold">
                     {row.product_name}
+                    <p className="text-xs text-muted-foreground">
+                      {row.location_name}
+                    </p>
                   </td>
                   <td className="px-5 py-4 font-mono text-sm text-muted-foreground">
                     {row.container_reference || "—"}
                   </td>
                   <td className="px-5 py-4 text-right">
                     {Number(row.expected_remaining_volume_ml).toFixed(1)}
+                    <div className="mt-2 h-1.5 rounded-full bg-surface-secondary">
+                      <div
+                        className="h-full rounded-full bg-primary"
+                        style={{
+                          width: `${Math.min(100, (100 * Number(row.expected_remaining_volume_ml)) / Math.max(1, Number(row.original_volume_ml)))}%`,
+                        }}
+                      />
+                    </div>
                   </td>
                   <td className="px-5 py-4 text-right">
-                    {Number(row.last_measured_volume_ml).toFixed(1)}
+                    {row.measured_at
+                      ? `${Number(row.measured_volume_ml).toFixed(1)} ml`
+                      : "Awaiting check"}
+                    {row.measured_at && (
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(row.measured_at).toLocaleString()}
+                      </p>
+                    )}
+                  </td>
+                  <td
+                    className={`px-5 py-4 text-right ${Number(row.variance_volume_ml) < 0 ? "text-destructive font-semibold" : "text-muted-foreground"}`}
+                  >
+                    {row.measured_at
+                      ? Number(row.variance_volume_ml).toFixed(1)
+                      : "—"}
                   </td>
                   <td className="px-5 py-4 text-sm">
                     {new Date(row.opened_at).toLocaleString()}
+                    {!!row.expiry_after_opening_hours &&
+                      new Date(row.opened_at).getTime() +
+                        Number(row.expiry_after_opening_hours) * 3600000 <=
+                        Date.now() && (
+                        <p className="text-xs font-semibold text-destructive">
+                          Expired — check container
+                        </p>
+                      )}
                   </td>
                   <td className="px-5 py-4">
                     <div className="flex justify-end gap-2">
+                      {canConsume && (
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          onClick={() => onUsage(row)}
+                        >
+                          Record usage
+                        </Button>
+                      )}
                       {canMeasure && (
                         <Button
                           variant="outline"
@@ -580,7 +809,211 @@ function ContainerList({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortableTable>
+        </div>
+      )}
+    </Card>
+  );
+}
+function StockTable({
+  rows,
+  onOpen,
+  canOpen,
+  loading,
+}: {
+  rows: Row[];
+  onOpen: (row: Row) => void;
+  canOpen: boolean;
+  loading: boolean;
+}) {
+  if (loading) return <LoadingScreen text="Loading beverage stock..." />;
+  return (
+    <Card padding="none">
+      <div className="p-4">
+        <h2 className="font-semibold">Stock by beverage and location</h2>
+        <p className="text-sm text-muted-foreground">
+          Available sealed units and the expected volume of containers already
+          in service.
+        </p>
+      </div>
+      {!rows.length ? (
+        <EmptyState
+          title="No beverage stock recorded"
+          description="Post receipts or transfers into this branch and configure beverage products."
+        />
+      ) : (
+        <div className="overflow-x-auto">
+          <SortableTable className="w-full min-w-[700px] text-sm">
+            <thead className="bg-surface-secondary text-left">
+              <tr>
+                <th className="p-3">Beverage</th>
+                <th className="p-3">Location</th>
+                <th className="p-3">Container (ml)</th>
+                <th className="p-3">Sealed available</th>
+                <th className="p-3">Open containers</th>
+                <th className="p-3">Expected open ml</th>
+                <th className="p-3">Reserved ml</th>
+                <th className="p-3">Free ml</th>
+                <th className="p-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map((row) => (
+                <tr key={`${row.product_id}-${row.stock_location_id}`}>
+                  <td className="p-3 font-medium">{row.product_name}</td>
+                  <td className="p-3">{row.location_name}</td>
+                  <td className="p-3">
+                    {Number(row.container_volume).toLocaleString()}
+                  </td>
+                  <td className="p-3">
+                    {Number(row.sealed_available).toLocaleString()}
+                  </td>
+                  <td className="p-3">{Number(row.open_count)}</td>
+                  <td className="p-3">
+                    {Number(row.expected_ml).toLocaleString()}
+                  </td>
+                  <td className="p-3">
+                    {Number(row.reserved_ml).toLocaleString()}
+                  </td>
+                  <td className="p-3">
+                    {Math.max(
+                      0,
+                      Number(row.expected_ml) - Number(row.reserved_ml),
+                    ).toLocaleString()}
+                  </td>
+                  <td className="p-3">
+                    {canOpen && row.control_type === "POUR_CONTROLLED" && (
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        disabled={Number(row.sealed_available) < 1}
+                        onClick={() => onOpen(row)}
+                      >
+                        Open container
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </SortableTable>
+        </div>
+      )}
+    </Card>
+  );
+}
+function MeasurementTable({
+  rows,
+  loading,
+}: {
+  rows: Row[];
+  loading: boolean;
+}) {
+  if (loading) return <LoadingScreen text="Loading measurement history..." />;
+  return (
+    <Card padding="none">
+      <div className="p-4">
+        <h2 className="font-semibold">Physical measurements</h2>
+        <p className="text-sm text-muted-foreground">
+          Compare actual remaining volume with expected volume at the time of
+          each check. Negative variance indicates a shortage.
+        </p>
+      </div>
+      {!rows.length ? (
+        <EmptyState
+          title="No measurements yet"
+          description="Measure an open container during a shift or at closing."
+        />
+      ) : (
+        <div className="overflow-x-auto">
+          <SortableTable className="w-full min-w-[850px] text-sm">
+            <thead className="bg-surface-secondary text-left">
+              <tr>
+                <th className="p-3">Checked</th>
+                <th className="p-3">Beverage / reference</th>
+                <th className="p-3">Location</th>
+                <th className="p-3">Expected ml</th>
+                <th className="p-3">Actual ml</th>
+                <th className="p-3">Variance ml</th>
+                <th className="p-3">Notes</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <td className="p-3">
+                    {new Date(row.measured_at).toLocaleString()}
+                  </td>
+                  <td className="p-3 font-medium">
+                    {row.product_name}
+                    <p className="text-xs text-muted-foreground">
+                      {row.container_reference}
+                    </p>
+                  </td>
+                  <td className="p-3">{row.location_name}</td>
+                  <td className="p-3">
+                    {Number(row.expected_volume_ml).toFixed(1)}
+                  </td>
+                  <td className="p-3">
+                    {Number(row.actual_volume_ml).toFixed(1)}
+                  </td>
+                  <td
+                    className={`p-3 font-semibold ${Number(row.variance_volume_ml) < 0 ? "text-destructive" : "text-success"}`}
+                  >
+                    {Number(row.variance_volume_ml).toFixed(1)}
+                  </td>
+                  <td className="p-3">{row.notes || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </SortableTable>
+        </div>
+      )}
+    </Card>
+  );
+}
+function ClosedTable({ rows }: { rows: Row[] }) {
+  return (
+    <Card padding="none">
+      <div className="p-4">
+        <h2 className="font-semibold">Completed containers</h2>
+      </div>
+      {!rows.length ? (
+        <EmptyState title="No completed containers" />
+      ) : (
+        <div className="overflow-x-auto">
+          <SortableTable className="w-full min-w-[700px] text-sm">
+            <thead className="bg-surface-secondary text-left">
+              <tr>
+                <th className="p-3">Beverage</th>
+                <th className="p-3">Reference</th>
+                <th className="p-3">Location</th>
+                <th className="p-3">Status</th>
+                <th className="p-3">Opened</th>
+                <th className="p-3">Closed</th>
+                <th className="p-3">Reason</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <td className="p-3 font-medium">{row.product_name}</td>
+                  <td className="p-3">{row.container_reference}</td>
+                  <td className="p-3">{row.location_name}</td>
+                  <td className="p-3">{row.status}</td>
+                  <td className="p-3">
+                    {new Date(row.opened_at).toLocaleString()}
+                  </td>
+                  <td className="p-3">
+                    {row.closed_at
+                      ? new Date(row.closed_at).toLocaleString()
+                      : "—"}
+                  </td>
+                  <td className="p-3">{row.close_reason || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </SortableTable>
         </div>
       )}
     </Card>
@@ -589,10 +1022,12 @@ function ContainerList({
 function PourList({
   configs,
   onCreate,
+  onEdit,
   canManage,
 }: {
   configs: Row[];
   onCreate: (productId: string) => void;
+  onEdit: (row: Row) => void;
   canManage: boolean;
 }) {
   return (
@@ -628,7 +1063,11 @@ function PourList({
                     </Button>
                   )}
                 </div>
-                <PourSizesList productId={config.product_id} />
+                <PourSizesList
+                  productId={config.product_id}
+                  canManage={canManage}
+                  onEdit={onEdit}
+                />
               </div>
             ))}
           </div>
@@ -638,7 +1077,27 @@ function PourList({
   );
 }
 
-function PourSizesList({ productId }: { productId: string }) {
+function PourSizesList({
+  productId,
+  canManage,
+  onEdit,
+}: {
+  productId: string;
+  canManage: boolean;
+  onEdit: (row: Row) => void;
+}) {
+  const client = useQueryClient();
+  const { showToast } = useToast();
+  const statusMutation = useMutation({
+    mutationFn: (pour: Row) =>
+      beverageControlApi.pourStatus(productId, pour.id, {
+        isActive: !pour.is_active,
+      }),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: ["beverage", "pours", productId] }),
+    onError: (error: any) =>
+      showToast(error.message ?? "Could not update serving size", "error"),
+  });
   const query = useQuery({
     queryKey: ["beverage", "pours", productId],
     queryFn: ({ signal }) => beverageControlApi.pours(productId, { signal }),
@@ -671,66 +1130,34 @@ function PourSizesList({ productId }: { productId: string }) {
           <span className="font-medium">
             {pour.name}{" "}
             <span className="text-muted-foreground">({pour.code})</span>
+            {pour.menu_item_name && (
+              <p className="text-xs text-muted-foreground">
+                POS: {pour.menu_item_name}
+              </p>
+            )}
           </span>
           <span className="text-right text-muted-foreground">
             {pour.volume} · {pour.base_volume_ml} ml
             {pour.is_active ? "" : " · Inactive"}
           </span>
+          {canManage && (
+            <div className="flex flex-wrap justify-end gap-1">
+              <Button size="xs" variant="outline" onClick={() => onEdit(pour)}>
+                Edit
+              </Button>
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={statusMutation.isPending}
+                onClick={() => statusMutation.mutate(pour)}
+              >
+                {pour.is_active ? "Deactivate" : "Activate"}
+              </Button>
+            </div>
+          )}
         </li>
       ))}
     </ul>
-  );
-}
-
-function WorkflowLinks() {
-  const links = [
-    [
-      "1",
-      "Configure beverages",
-      "Set bottle size and how staff measure it.",
-      "/beverage-control",
-    ],
-    [
-      "2",
-      "Set serving sizes",
-      "Add the glasses or measures used at the bar.",
-      "/beverage-control/pour-sizes",
-    ],
-    [
-      "3",
-      "Open a bottle",
-      "Record sealed stock moved into service.",
-      "/beverage-control/open",
-    ],
-    [
-      "4",
-      "Manage open bottles",
-      "Measure remaining volume or close a bottle.",
-      "/beverage-control/open-bottles",
-    ],
-    [
-      "5",
-      "Review usage",
-      "See consumption recorded from operations.",
-      "/beverage-control/consumption",
-    ],
-  ];
-  return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-      {links.map(([number, title, description, href]) => (
-        <Link
-          to={href}
-          key={href}
-          className="rounded-xl border border-border bg-surface p-4 transition hover:border-primary/40 hover:bg-surface-secondary"
-        >
-          <span className="mb-3 inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
-            {number}
-          </span>
-          <p className="font-semibold text-foreground">{title}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-        </Link>
-      ))}
-    </div>
   );
 }
 
@@ -753,9 +1180,62 @@ function Step({
 }
 
 function ConsumptionList({ entries }: { entries: Row[] }) {
+  const [type, setType] = useState("");
+  const [search, setSearch] = useState("");
+  const visible = entries.filter(
+    (entry) =>
+      (!type || entry.consumption_type === type) &&
+      [entry.product_name, entry.container_reference, entry.location_name].some(
+        (value) =>
+          String(value ?? "")
+            .toLowerCase()
+            .includes(search.toLowerCase()),
+      ),
+  );
   return (
     <Card padding="none" className="overflow-hidden">
-      {!entries.length ? (
+      <div className="space-y-3 p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold">Latest 200 consumption entries</h2>
+          <Link
+            to="/beverage-control"
+            className="text-sm font-medium text-primary"
+          >
+            Return to beverage control
+          </Link>
+        </div>
+        <p className="text-sm text-muted-foreground">Sales volume follows configured serving sizes. Actual physical checks and their variance are available in Measurement history.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            label="Search beverage, location or bottle"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <Select
+            label="Usage type"
+            value={type}
+            onChange={setType}
+            options={[
+              "SALE",
+              "COMPLIMENTARY",
+              "SPILLAGE",
+              "TASTING",
+              "ADJUSTMENT",
+            ].map((value) => ({ value, label: value.replaceAll("_", " ") }))}
+          />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {visible.length} entries ·{" "}
+          {visible
+            .reduce(
+              (sum, entry) => sum + Number(entry.actual_volume_ml ?? 0),
+              0,
+            )
+            .toLocaleString()}{" "}
+          ml recorded
+        </p>
+      </div>
+      {!visible.length ? (
         <div className="p-10">
           <EmptyState
             icon={<Activity className="h-12 w-12" />}
@@ -765,22 +1245,31 @@ function ConsumptionList({ entries }: { entries: Row[] }) {
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px]">
+          <SortableTable className="w-full min-w-[700px]">
             <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-5 py-3">Consumed</th>
+                <th className="px-5 py-3">Beverage / container</th>
+                <th className="px-5 py-3">Location</th>
                 <th className="px-5 py-3">Type</th>
                 <th className="px-5 py-3 text-right">Expected ml</th>
-                <th className="px-5 py-3 text-right">Actual ml</th>
+                <th className="px-5 py-3 text-right">Recorded ml</th>
                 <th className="px-5 py-3 text-right">Cost</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {entries.map((entry) => (
+              {visible.map((entry) => (
                 <tr key={entry.id}>
                   <td className="px-5 py-4 text-sm">
                     {new Date(entry.consumed_at).toLocaleString()}
                   </td>
+                  <td className="px-5 py-4 font-medium">
+                    {entry.product_name}
+                    <p className="text-xs text-muted-foreground">
+                      {entry.container_reference}
+                    </p>
+                  </td>
+                  <td className="px-5 py-4 text-sm">{entry.location_name}</td>
                   <td className="px-5 py-4 font-medium">
                     {entry.consumption_type}
                   </td>
@@ -796,7 +1285,7 @@ function ConsumptionList({ entries }: { entries: Row[] }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortableTable>
         </div>
       )}
     </Card>
@@ -811,6 +1300,7 @@ function BeverageModal({
   locations,
   units,
   configs,
+  menuItems,
   pending,
   onClose,
   onSave,
@@ -829,8 +1319,12 @@ function BeverageModal({
               ...old,
               productId: v,
               stockLocationId:
-                configs.find((c: Row) => c.product_id === v)
-                  ?.default_open_location_id ?? "",
+                locations.find(
+                  (l: Row) =>
+                    l.id ===
+                    configs.find((c: Row) => c.product_id === v)
+                      ?.default_open_location_id,
+                )?.id ?? "",
             }))
           }
           options={configs.map((c: Row) => ({
@@ -862,6 +1356,7 @@ function BeverageModal({
       <>
         <Select
           label="Beverage product"
+          disabled={!!selected?.id}
           value={form.productId ?? ""}
           onChange={(v: string) => set("productId", v)}
           options={products.map((p: Row) => ({ value: p.id, label: p.name }))}
@@ -893,6 +1388,27 @@ function BeverageModal({
             { value: "KEG", label: "Keg" },
             { value: "CASK", label: "Cask" },
             { value: "OTHER", label: "Other" },
+          ]}
+        />
+        <Select
+          label="Control mode"
+          value={form.controlType ?? "POUR_CONTROLLED"}
+          onChange={(v: string) => set("controlType", v)}
+          options={[
+            {
+              value: "POUR_CONTROLLED",
+              label: "Pour-controlled (track remaining ml)",
+            },
+            { value: "SEALED_ONLY", label: "Sealed stock only" },
+          ]}
+        />
+        <Select
+          label="Multiple open containers at a location"
+          value={form.allowMultipleOpenContainers ?? "true"}
+          onChange={(v: string) => set("allowMultipleOpenContainers", v)}
+          options={[
+            { value: "true", label: "Allow multiple" },
+            { value: "false", label: "Finish one before opening another" },
           ]}
         />
         <Select
@@ -955,6 +1471,7 @@ function BeverageModal({
       <>
         <Select
           label="Beverage product"
+          disabled={!!selected?.id}
           value={form.productId ?? ""}
           onChange={(v: string) => set("productId", v)}
           options={configs.map((c: Row) => ({
@@ -964,6 +1481,7 @@ function BeverageModal({
         />
         <Input
           label="Short code"
+          disabled={!!selected?.id}
           value={form.code ?? ""}
           onChange={(e) => set("code", e.target.value.toUpperCase())}
           placeholder="e.g. SGL"
@@ -1002,13 +1520,26 @@ function BeverageModal({
           onChange={(e) => set("baseVolumeMl", e.target.value)}
           helper="For a 30 ml serving, enter 30."
         />
+        <Select
+          label="Link to POS menu item (optional)"
+          value={form.menuItemId ?? ""}
+          onChange={(v: string) => set("menuItemId", v)}
+          options={(menuItems ?? []).map((item: Row) => ({
+            value: item.id,
+            label: `${item.displayName} (${item.menuName})`,
+          }))}
+        />
+        <p className="text-xs text-muted-foreground">
+          A linked item without an active recipe reserves this serving volume
+          when ordered and records consumption when the paid tab closes.
+        </p>
       </>
     ) : mode === "measure" ? (
       <>
         <p className="rounded-lg bg-surface-secondary p-3 text-sm">
-          Last recorded volume:{" "}
+          Expected remaining volume:{" "}
           <strong>
-            {Number(selected?.last_measured_volume_ml ?? 0).toFixed(1)} ml
+            {Number(selected?.expected_remaining_volume_ml ?? 0).toFixed(1)} ml
           </strong>
         </p>
         <Select
@@ -1065,6 +1596,42 @@ function BeverageModal({
           onChange={(e) => set("notes", e.target.value)}
         />
       </>
+    ) : mode === "usage" ? (
+      <>
+        <p className="text-sm text-muted-foreground">
+          {selected?.product_name} · {selected?.container_reference} ·{" "}
+          {Number(selected?.expected_remaining_volume_ml ?? 0).toFixed(1)} ml
+          expected remaining
+        </p>
+        <Select
+          label="Usage type"
+          value={form.consumptionType ?? "SPILLAGE"}
+          onChange={(v: string) => set("consumptionType", v)}
+          options={[
+            { value: "SPILLAGE", label: "Spillage / waste" },
+            { value: "TASTING", label: "Tasting" },
+            { value: "COMPLIMENTARY", label: "Complimentary drink" },
+          ]}
+        />
+        <Input
+          label="Volume used (ml)"
+          type="number"
+          min="0.1"
+          step="0.1"
+          max={selected?.expected_remaining_volume_ml}
+          value={form.volumeMl ?? ""}
+          onChange={(e) => set("volumeMl", e.target.value)}
+        />
+        <Input
+          label="Reason (required)"
+          value={form.reason ?? ""}
+          onChange={(e) => set("reason", e.target.value)}
+        />
+        <Alert variant="info">
+          Record non-sale usage here. Drinks already entered in POS must not be
+          recorded again.
+        </Alert>
+      </>
     ) : mode === "close" ? (
       <>
         <Select
@@ -1073,7 +1640,6 @@ function BeverageModal({
           onChange={(v: string) => set("status", v)}
           options={[
             { value: "EMPTY", label: "Empty" },
-            { value: "CLOSED", label: "Closed with remaining contents" },
             { value: "DISCARDED", label: "Discarded / spoiled" },
           ]}
         />
@@ -1107,15 +1673,26 @@ function BeverageModal({
             Number(form.baseVolumeMl) > 0
           : mode === "measure"
             ? method === "EXACT_VOLUME"
-              ? form.actualVolumeMl !== "" && Number(form.actualVolumeMl) >= 0
+              ? !!form.actualVolumeMl?.trim() &&
+                Number(form.actualVolumeMl) >= 0 &&
+                Number(form.actualVolumeMl) <=
+                  Number(selected?.original_volume_ml)
               : method === "PERCENTAGE_ESTIMATE"
-                ? form.measuredPercentage !== "" &&
+                ? !!form.measuredPercentage?.trim() &&
                   Number(form.measuredPercentage) >= 0 &&
                   Number(form.measuredPercentage) <= 100
-                : form.measuredWeight !== "" && Number(form.measuredWeight) >= 0
-            : mode === "close"
-              ? !!form.reason?.trim()
-              : false;
+                : !!form.measuredWeight?.trim() &&
+                  Number(form.measuredWeight) >= 0
+            : mode === "usage"
+              ? Number(form.volumeMl) > 0 &&
+                Number(form.volumeMl) <=
+                  Number(selected?.expected_remaining_volume_ml) &&
+                !!form.reason?.trim()
+              : mode === "close"
+                ? !!form.reason?.trim() &&
+                  (form.status === "DISCARDED" ||
+                    Number(selected?.expected_remaining_volume_ml) === 0)
+                : false;
   return (
     <Modal
       isOpen={!!mode}
@@ -1128,10 +1705,14 @@ function BeverageModal({
             : mode === "config"
               ? "Configure beverage product"
               : mode === "pour"
-                ? "Add pour size"
+                ? selected?.id
+                  ? "Edit pour size"
+                  : "Add pour size"
                 : mode === "measure"
                   ? `Measure ${selected?.product_name ?? "container"}`
-                  : "Close container"
+                  : mode === "usage"
+                    ? "Record non-sale usage"
+                    : "Close container"
       }
       size="lg"
     >
@@ -1143,6 +1724,13 @@ function BeverageModal({
           </Alert>
         )}
         {fields}
+        {mode === "close" &&
+          Number(selected?.expected_remaining_volume_ml) > 0 && (
+            <Alert variant="warning">
+              Remaining volume must be recorded as usage or discarded.
+              Discarding records the remaining expected volume as waste.
+            </Alert>
+          )}
         <div className="flex justify-end gap-2 border-t border-border pt-4">
           <Button variant="outline" onClick={onClose} disabled={pending}>
             Cancel
@@ -1165,13 +1753,14 @@ function BeverageModal({
     </Modal>
   );
 }
-function Select({ label, value, onChange, options }: any) {
+function Select({ label, value, onChange, options, disabled }: any) {
   return (
     <label className="block space-y-1.5">
       <span className="text-sm font-medium">{label}</span>
       <select
         className="h-11 w-full rounded-md border border-border bg-background px-3"
         value={value}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
       >
         <option value="">Select {label.toLowerCase()}</option>

@@ -1,3 +1,5 @@
+import { RequiresPlanFeature } from '../../common/decorators/requires-plan-feature.decorator.js';
+import { PlanFeatureGuard } from '../../common/guards/plan-feature.guard.js';
 import {
   Body,
   Controller,
@@ -25,7 +27,8 @@ import {
 import { ServiceTablesService } from './service-tables.service.js';
 @ApiTags('Service Tables')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, TenantGuard, SubscriptionGuard, PermissionsGuard)
+@RequiresPlanFeature('sales_pos')
+@UseGuards(JwtAuthGuard, TenantGuard, SubscriptionGuard, PermissionsGuard, PlanFeatureGuard)
 @Controller('service-tables')
 export class ServiceTablesController {
   constructor(private s: ServiceTablesService) {}

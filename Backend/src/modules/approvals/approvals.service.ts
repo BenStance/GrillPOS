@@ -148,7 +148,11 @@ export class ApprovalsService {
         },
         m,
       );
-      return this.workflow(b, w.id);
+      w.steps = await m.query(
+        `SELECT * FROM approval_workflow_steps WHERE workflow_id=$1 ORDER BY step_number`,
+        [w.id],
+      );
+      return w;
     });
   }
   async updateWorkflow(b: string, u: AuthUser, id: string, body: any) {
@@ -235,7 +239,7 @@ export class ApprovalsService {
       throw new BadRequestException('Comments are required');
     return this.db.transaction(async (m) => {
       const [r] = await m.query(
-        `SELECT ar.*,ws.id step_id,ws.minimum_approvals,ws.allow_self_approval,ws.rejection_ends_workflow FROM approval_requests ar LEFT JOIN approval_workflow_steps ws ON ws.workflow_id=ar.workflow_id AND ws.step_number=ar.current_step_number WHERE ar.business_id=$1 AND ar.id=$2 FOR UPDATE`,
+        `SELECT ar.*,ws.id step_id,ws.minimum_approvals,ws.allow_self_approval,ws.rejection_ends_workflow FROM approval_requests ar LEFT JOIN approval_workflow_steps ws ON ws.workflow_id=ar.workflow_id AND ws.step_number=ar.current_step_number WHERE ar.business_id=$1 AND ar.id=$2 FOR UPDATE OF ar`,
         [b, id],
       );
       if (!r) throw new NotFoundException('Approval request not found');

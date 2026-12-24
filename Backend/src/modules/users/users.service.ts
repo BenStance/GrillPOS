@@ -149,6 +149,19 @@ export class UsersService {
     if (valid.length !== branchIds.length || !branchIds.includes(defaultId))
       throw new BadRequestException('Invalid Branch assignment');
     await this.db.transaction(async (m) => {
+      // A single-branch transfer moves the existing branch-scoped role with
+      // the employee. Multi-branch assignments retain their explicit scopes.
+      const previousBranches = await m.query(
+        'SELECT branch_id FROM business_user_branches WHERE business_user_id=$1 AND is_active=true FOR UPDATE',
+        [target.membershipId],
+      );
+      if (previousBranches.length === 1 && branchIds.length === 1 &&
+          previousBranches[0].branch_id !== defaultId) {
+        await m.query(
+          'UPDATE user_roles SET branch_id=$3 WHERE business_user_id=$1 AND branch_id=$2 AND is_active=true AND revoked_at IS NULL',
+          [target.membershipId, previousBranches[0].branch_id, defaultId],
+        );
+      }
       await m.query(
         `DELETE FROM business_user_branches WHERE business_user_id=$1`,
         [target.membershipId],

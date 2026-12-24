@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightLeft, Pencil, Plus, RefreshCw, Ruler, Trash2 } from "lucide-react";
@@ -105,7 +106,7 @@ export default function UnitConversionPage() {
             <span className="text-xs font-semibold text-muted-foreground">{conversions.data.data.length} configured</span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px]">
+            <SortableTable className="w-full min-w-[760px]">
               <thead className="bg-surface-secondary text-left text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-5 py-3">Alternate / source unit</th><th className="px-5 py-3">Equivalent base quantity</th><th className="px-5 py-3">Base unit</th><th className="px-5 py-3">Used for</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Actions</th></tr></thead>
               <tbody className="divide-y divide-border">
                 {conversions.data.data.map((row) => {
@@ -121,7 +122,7 @@ export default function UnitConversionPage() {
                   </tr>;
                 })}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         </Card>
       )}

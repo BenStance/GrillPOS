@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { open, unlink } from 'node:fs/promises';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service.js';
 import type {
   CancelDto,
@@ -1127,22 +1127,29 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
     else d.setUTCFullYear(d.getUTCFullYear() + 1);
     return d;
   }
-  async assertBranchCapacity(manager: any, businessId: string) {
+  async assertBranchCapacity(manager: EntityManager, businessId: string) {
+    // Serialize branch capacity changes for the same business, including
+    // concurrent requests that would each otherwise see the same count.
+    await manager.query('SELECT id FROM businesses WHERE id=$1 FOR UPDATE', [businessId]);
     const s = await manager.getRepository(Subscription).findOne({
       where: { businessId },
-      relations: { plan: true },
       order: { createdAt: 'DESC' },
       lock: { mode: 'pessimistic_read' },
     });
+    const endsAt = s?.status === SubscriptionStatus.TRIAL_ACTIVE
+      ? s.trialEndsAt
+      : s?.expiresAt;
     if (
       !s ||
       ![SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIAL_ACTIVE].includes(
         s.status,
       ) ||
-      !s.expiresAt ||
-      s.expiresAt <= new Date()
+      !endsAt ||
+      endsAt <= new Date()
     )
       throw new ConflictException('Usable subscription required');
+    // Lock the subscription without an outer join, then load its plan.
+    s.plan = await manager.getRepository(SubscriptionPlan).findOneByOrFail({ id: s.planId });
     if (s.plan.maximumBranches !== null) {
       const count = await manager.query(
         `SELECT count(*)::int count FROM branches WHERE business_id=$1 AND status='ACTIVE' AND deleted_at IS NULL`,

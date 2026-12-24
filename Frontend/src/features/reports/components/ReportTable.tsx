@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import type { ReactNode } from "react";
 import { Inbox } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -51,7 +52,7 @@ export function ReportTable<T>({
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px]">
+          <SortableTable className="w-full min-w-[760px]">
             <thead className="bg-surface-secondary/70 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 {columns.map((column) => (
@@ -81,7 +82,7 @@ export function ReportTable<T>({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortableTable>
         </div>
       )}
       {pagination &&

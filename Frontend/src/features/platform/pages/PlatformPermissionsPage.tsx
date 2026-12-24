@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 // /features/platform/pages/PlatformPermissionsPage.tsx
 import { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -472,7 +473,7 @@ export default function PlatformPermissionsPage() {
           {/* PERMISSIONS TABLE */}
           <Card padding="none" className="overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] text-left">
+              <SortableTable className="w-full min-w-[900px] text-left">
                 <thead className="border-b border-border bg-surface-secondary/60 text-[11px] uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <th className="px-5 py-3 font-semibold">Permission</th>
@@ -559,7 +560,7 @@ export default function PlatformPermissionsPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </SortableTable>
             </div>
           </Card>
 

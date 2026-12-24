@@ -46,9 +46,10 @@ export interface AuthContextType {
   branch: BranchContext | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  setAuth: (data: SetAuthInput) => void;
+  setAuth: (data: SetAuthInput) => Promise<SessionUser | null>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
   selectBusinessBranch: (businessId: string, branchId: string) => Promise<void>;
 }
 
@@ -209,7 +210,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const setAuth = useCallback((data: SetAuthInput) => {
+  const setAuth = useCallback(async (data: SetAuthInput) => {
+    setIsLoading(true);
     const memberships = data.memberships ?? [];
     const claims = decodeJwtContext(data.accessToken);
     const contexts = resolveContexts(claims, memberships);
@@ -236,7 +238,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     // Login and MFA responses intentionally contain only session data. Fetch
     // the authoritative permissions, branch assignments and plan features for
     // the newly selected context before protected navigation is evaluated.
-    void hydrateProfile(data.accessToken).catch(() => undefined);
+    try {
+      await hydrateProfile(data.accessToken);
+      return useAuthStore.getState().user;
+    } catch (error) {
+      useAuthStore.getState().clearAuth();
+      throw error;
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
   const logout = useCallback(async () => {
@@ -284,6 +294,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     [],
   );
 
+  const refreshProfile = useCallback(async () => {
+    const accessToken = tokenManager.getAccessToken();
+    if (accessToken) await hydrateProfile(accessToken);
+  }, []);
+
   const value = useMemo<AuthContextType>(
     () => ({
       accessToken: store.accessToken,
@@ -296,6 +311,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setAuth,
       logout,
       refreshSession,
+      refreshProfile,
       selectBusinessBranch,
     }),
     [
@@ -309,6 +325,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setAuth,
       logout,
       refreshSession,
+      refreshProfile,
       selectBusinessBranch,
     ],
   );

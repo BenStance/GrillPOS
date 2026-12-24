@@ -1,3 +1,5 @@
+import { RequiresPlanFeature } from '../../common/decorators/requires-plan-feature.decorator.js';
+import { PlanFeatureGuard } from '../../common/guards/plan-feature.guard.js';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentBranch } from '../../common/decorators/current-branch.decorator.js';
@@ -11,7 +13,8 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
 import { BranchAccessGuard } from '../../common/guards/branch-access.guard.js';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface.js';
 import { ApprovalsService } from './approvals.service.js';
-@ApiTags('Approvals') @ApiBearerAuth() @UseGuards(JwtAuthGuard,TenantGuard,SubscriptionGuard,BranchAccessGuard,PermissionsGuard) @Controller()
+@ApiTags('Approvals') @ApiBearerAuth() @RequiresPlanFeature('approvals')
+@UseGuards(JwtAuthGuard,TenantGuard,SubscriptionGuard,BranchAccessGuard,PermissionsGuard, PlanFeatureGuard) @Controller()
 export class ApprovalsController {
   constructor(private s: ApprovalsService) {}
   @Get('approval-workflows') @Permissions('approval_workflows.view') workflows(@CurrentBusiness() b:string,@CurrentBranch() br:string|null){return this.s.workflows(b,br)}

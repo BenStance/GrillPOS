@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 // /features/platform/pages/PlatformRevenueAnalysisPage.tsx
 import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
@@ -839,7 +840,7 @@ export default function PlatformRevenueAnalysisPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <SortableTable className="w-full">
                 <thead>
                   <tr className="border-b border-border">
                     <th className="text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide px-5 sm:px-6 py-3.5">
@@ -956,7 +957,7 @@ export default function PlatformRevenueAnalysisPage() {
                     </td>
                   </tr>
                 </tfoot>
-              </table>
+              </SortableTable>
             </div>
           </Card>
         </motion.div>

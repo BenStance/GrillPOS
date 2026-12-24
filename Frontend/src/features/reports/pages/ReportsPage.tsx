@@ -17,7 +17,8 @@ import {
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card } from "@/components/ui/Card";
-import { hasPlanFeatures, hasUserPermission } from "@/app/router/route-access";
+import { canAccessRoute } from "@/app/router/route-access";
+import { getRouteByPath } from "@/app/router/routes";
 import { useAuthContext } from "@/features/auth/context/AuthContext";
 
 type Entry = {
@@ -166,17 +167,9 @@ const groups: Array<{ title: string; description: string; items: Entry[] }> = [
     ],
   },
 ];
-const essentialReportPaths = new Set([
-  "/reports/sales",
-  "/reports/stock",
-  "/reports/expenses",
-  "/reports/profit-and-loss",
-  "/reports/balance-sheet",
-  "/reports/trial-balance",
-]);
 export default function ReportsPage() {
   const navigate = useNavigate();
-  const { user } = useAuthContext();
+  const { user, branch } = useAuthContext();
   return (
     <div className="space-y-8 pb-10">
       <PageHeader
@@ -186,10 +179,7 @@ export default function ReportsPage() {
       />
       {groups.map((group) => {
         const items = group.items.filter(
-          (item) =>
-            essentialReportPaths.has(item.path) &&
-            hasUserPermission(user, item.permission) &&
-            hasPlanFeatures(user, [item.feature]),
+          (item) => { const route = getRouteByPath(item.path); return !!route && canAccessRoute(route, user, branch?.id); },
         );
         if (!items.length) return null;
         return (

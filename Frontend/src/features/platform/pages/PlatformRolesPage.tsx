@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { createId } from "@/lib/random-id";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -192,7 +193,7 @@ export default function PlatformRolesPage() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left">
+            <SortableTable className="w-full min-w-[820px] text-left">
               <thead className="border-b border-border bg-surface-secondary/60 text-[11px] uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3 font-semibold">Role</th>
@@ -283,7 +284,7 @@ export default function PlatformRolesPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         )}
         {filtered.length > 0 && (

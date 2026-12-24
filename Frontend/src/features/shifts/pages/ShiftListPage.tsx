@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { createId } from "@/lib/random-id";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -377,7 +378,7 @@ export default function ShiftListPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1180px]">
+            <SortableTable className="w-full min-w-[1180px]">
               <thead className="bg-surface-secondary/70 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3.5">Shift Number</th>
@@ -458,7 +459,7 @@ export default function ShiftListPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         )}
       </Card>
@@ -819,7 +820,7 @@ function DetailContent({
           />
         ) : (
           <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full min-w-[720px]">
+            <SortableTable className="w-full min-w-[720px]">
               <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-5 py-3">Date / Time</th>
@@ -850,7 +851,7 @@ function DetailContent({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </div>
         )}
       </section>
@@ -879,7 +880,7 @@ function PaymentSummaryTable({
     );
   return (
     <div className="overflow-x-auto rounded-xl border border-border">
-      <table className="w-full min-w-[640px]">
+      <SortableTable className="w-full min-w-[640px]">
         <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
           <tr>
             <th className="px-5 py-3">Payment Method</th>
@@ -914,7 +915,7 @@ function PaymentSummaryTable({
             </tr>
           ))}
         </tbody>
-      </table>
+      </SortableTable>
     </div>
   );
 }
@@ -952,7 +953,7 @@ function PrintableSummary({
         <dd>{shift.closing_notes || "—"}</dd>
       </dl>
       <h2>Payment Counts</h2>
-      <table>
+      <SortableTable>
         <thead>
           <tr>
             <th>Method</th>
@@ -971,7 +972,7 @@ function PrintableSummary({
             </tr>
           ))}
         </tbody>
-      </table>
+      </SortableTable>
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { createId } from "@/lib/random-id";
 import {
   useCallback,
@@ -798,7 +799,7 @@ function AccountsTable({
   if (!items.length) return <EmptyTable text="No payment accounts found." />;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] text-left text-sm">
+      <SortableTable className="w-full min-w-[760px] text-left text-sm">
         <thead className="bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
             <th className="px-5 py-3 font-semibold">Provider</th>
@@ -862,7 +863,7 @@ function AccountsTable({
             </tr>
           ))}
         </tbody>
-      </table>
+      </SortableTable>
     </div>
   );
 }
@@ -879,7 +880,7 @@ function PlansTable({
   if (!items.length) return <EmptyTable text="No subscription plans found." />;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[940px] text-left text-sm">
+      <SortableTable className="w-full min-w-[940px] text-left text-sm">
         <thead className="bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
             <th className="px-5 py-3 font-semibold">Plan</th>
@@ -950,7 +951,7 @@ function PlansTable({
             </tr>
           ))}
         </tbody>
-      </table>
+      </SortableTable>
     </div>
   );
 }

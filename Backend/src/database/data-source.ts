@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { DataSource } from 'typeorm';
-const compiled = process.argv.some((value) => value.includes('/dist/'));
+const compiled = import.meta.url.endsWith('.js');
 export default new DataSource({
   type: 'postgres',
   host: process.env.DB_HOST,

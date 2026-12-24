@@ -51,6 +51,7 @@ export type PosPaymentMethod = {
 
 export type PosPermissions = {
   canCreateOrder: boolean;
+    requiresOrderShift?: boolean;
   canApplyDiscount: boolean;
   canVoidOrder: boolean;
   canProcessPayment: boolean;
@@ -267,7 +268,7 @@ export type PosOrderTicket = {
 
 export type PosCreateOrderInput = PosScope & {
   stockLocationId: string;
-  shiftId: string;
+    shiftId?: string;
   orderType: PosOrderType;
   tableId?: string;
   customerGroupId?: string;

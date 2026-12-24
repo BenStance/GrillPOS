@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { LoadingScreen } from '@/components/common/LoadingScreen';
 import {
   getBusinessDashboardRole,
+  canAccessBusinessRolePath,
   hasPlanFeatures,
   hasSelectedBranchAccess,
 } from './route-access';
@@ -29,6 +30,7 @@ interface PermissionRouteProps {
   requiresBranch?: boolean;
   /** Restricts only a dashboard route to its owning standard role. */
   dashboardRole?: BusinessDashboardRole;
+  businessRolePath?: string;
 }
 
 /**
@@ -51,6 +53,7 @@ export const PermissionRoute = ({
   planFeatures = [],
   requiresBranch = false,
   dashboardRole,
+  businessRolePath,
 }: PermissionRouteProps) => {
   const { user, branch } = useAuth();
   const {
@@ -94,6 +97,7 @@ export const PermissionRoute = ({
     !requiresBranch || hasSelectedBranchAccess(user, branch?.id);
   const hasDashboardAccess =
     !dashboardRole || getBusinessDashboardRole(user) === dashboardRole;
+  const hasWorkspaceAccess = !businessRolePath || canAccessBusinessRolePath(user, businessRolePath);
 
   // Show loading state
   if ((isLoading || businessContextLoading) && showLoading) {
@@ -101,7 +105,7 @@ export const PermissionRoute = ({
   }
 
   // No access - show fallback or redirect
-  if (!hasAccess || !hasFeatureAccess || !hasBranchAccess || !hasDashboardAccess) {
+  if (!hasAccess || !hasFeatureAccess || !hasBranchAccess || !hasDashboardAccess || !hasWorkspaceAccess) {
     if (fallback) {
       return <>{fallback}</>;
     }

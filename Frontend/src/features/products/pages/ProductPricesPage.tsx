@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DollarSign, Pencil, Plus, Tags } from "lucide-react";
@@ -182,7 +183,7 @@ export default function ProductPricesPage() {
           ) : (
             <Card padding="none" className="overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px]">
+                <SortableTable className="w-full min-w-[900px]">
                   <thead className="bg-surface-secondary text-left text-xs uppercase text-muted-foreground">
                     <tr>
                       <th className="px-5 py-3">Price list</th>
@@ -228,7 +229,7 @@ export default function ProductPricesPage() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </SortableTable>
               </div>
             </Card>
           )}

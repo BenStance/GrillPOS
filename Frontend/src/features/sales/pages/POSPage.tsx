@@ -284,7 +284,7 @@ export default function POSPage() {
 
   const addToCart = useCallback(
     (item: PosMenuItem) => {
-      if (!init.hasOpenShift) {
+      if (!init.canCreateOrder) {
         showToast("Open a shift before adding items", "warning");
         return;
       }
@@ -306,7 +306,7 @@ export default function POSPage() {
           : [...current, { ...item, quantity: 1, localId: createId() }];
       });
     },
-    [init.hasOpenShift, showToast],
+    [init.canCreateOrder, showToast],
   );
 
   const updateCart = useCallback((menuItemId: string, delta: number) => {
@@ -337,7 +337,7 @@ export default function POSPage() {
 
   const sendOrder = async () => {
     if (!cart.length) return;
-    if (!init.shift || !scope) {
+    if (!init.canCreateOrder || !scope) {
       showToast("Open a shift before creating an order", "error");
       return;
     }
@@ -353,7 +353,7 @@ export default function POSPage() {
         const response = await orderState.createOrder.mutateAsync({
           ...scope,
           stockLocationId: init.data!.stockLocation.id,
-          shiftId: init.shift.id,
+          shiftId: init.shift?.id,
           orderType,
           tableId: selectedTableId,
         });
@@ -596,7 +596,7 @@ export default function POSPage() {
         </span>
       </div>
 
-      <Button
+      {init.permissions?.canProcessPayment && <Button
         className="w-full"
         disabled={!init.canProcessPayment || currentOrder.amountDue <= 0}
         onClick={() => {
@@ -606,10 +606,10 @@ export default function POSPage() {
       >
         <CreditCard className="h-4 w-4" />
         <span className="ml-2">Receive Payment</span>
-      </Button>
+      </Button>}
 
       <div className="grid grid-cols-4 gap-2">
-        <ActionTile
+        {init.permissions?.canApplyDiscount && <ActionTile
           icon={Percent}
           label="Discount"
           onClick={() => {
@@ -617,8 +617,8 @@ export default function POSPage() {
             setDiscountOpen(true);
           }}
           disabled={!init.canApplyDiscount}
-        />
-        <ActionTile
+        />}
+        {init.permissions?.canOpenTab && <ActionTile
           icon={Bookmark}
           label="Tab"
           onClick={() => {
@@ -626,16 +626,16 @@ export default function POSPage() {
             setTabOpen(true);
           }}
           disabled={!init.canOpenTab}
-        />
-        <ActionTile
+        />}
+        {currentOrder.status === "PAID" || currentOrder.status === "CLOSED" ? <ActionTile
           icon={Receipt}
           label="Receipt"
           onClick={() => {
             setCartDrawerOpen(false);
             setReceiptOpen(true);
           }}
-        />
-        <ActionTile
+        /> : null}
+        {init.permissions?.canVoidOrder && <ActionTile
           icon={Ban}
           label="Void"
           tone="destructive"
@@ -644,7 +644,7 @@ export default function POSPage() {
             setVoidOpen(true);
           }}
           disabled={!init.canVoidOrder}
-        />
+        />}
       </div>
     </div>
   ) : null;
@@ -664,10 +664,10 @@ export default function POSPage() {
       >
         <div className="flex items-center gap-2 sm:gap-3">
           <POSConnectionStatus status={realtime.status} />
-          <ShiftStatus
+          {init.requiresOrderShift && <ShiftStatus
             open={init.hasOpenShift}
             shiftNumber={init.shift?.shiftNumber}
-          />
+          />}
           {currentOrder && (
             <Button
               variant="outline"
@@ -685,7 +685,7 @@ export default function POSPage() {
       {/* ================================================================
           SHIFT WARNING
       ================================================================ */}
-      {!init.hasOpenShift && (
+      {init.requiresOrderShift && !init.hasOpenShift && (
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}

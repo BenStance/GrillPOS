@@ -1,3 +1,5 @@
+import { RequiresPlanFeature } from '../../common/decorators/requires-plan-feature.decorator.js';
+import { PlanFeatureGuard } from '../../common/guards/plan-feature.guard.js';
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AdvancedReportingService } from './advanced-reporting.service.js';
@@ -11,13 +13,13 @@ import { BranchAccessGuard } from '../../common/guards/branch-access.guard.js';
 import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
 @ApiTags('Advanced Reporting')
 @ApiBearerAuth()
+@RequiresPlanFeature('advanced_reporting')
 @UseGuards(
   JwtAuthGuard,
   TenantGuard,
   SubscriptionGuard,
   BranchAccessGuard,
-  PermissionsGuard,
-)
+  PermissionsGuard, PlanFeatureGuard,)
 @Controller('advanced-reports')
 export class AdvancedReportingController {
   constructor(private s: AdvancedReportingService) {}

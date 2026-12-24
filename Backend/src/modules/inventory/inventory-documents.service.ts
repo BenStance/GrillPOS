@@ -178,6 +178,23 @@ export class InventoryDocumentsService {
   counts(b: string, br: string | null, p = 1, l = 20, s?: string) {
     return this.list('stock_counts', b, br, p, l, s);
   }
+  async countsForBranch(
+    b: string,
+    branch: string,
+    user: AuthUser,
+    page: number,
+    limit: number,
+    status?: string,
+  ) {
+    const [allowed] = await this.db.query(
+      `SELECT 1 FROM branches br WHERE br.business_id=$1 AND br.id=$2 AND br.deleted_at IS NULL
+       AND ($3::boolean OR EXISTS(SELECT 1 FROM business_user_branches bub JOIN user_roles ur ON ur.business_user_id=bub.business_user_id AND ur.is_active AND ur.revoked_at IS NULL AND (ur.branch_id IS NULL OR ur.branch_id=br.id) JOIN roles r ON r.id=ur.role_id AND r.business_id=$1 AND r.is_active JOIN role_permissions rp ON rp.role_id=r.id JOIN permissions p ON p.id=rp.permission_id AND p.code='stock_counts.view' AND p.is_active WHERE bub.business_user_id=$4 AND bub.branch_id=br.id AND bub.is_active))`,
+      [b, branch, user.isBusinessOwner === true, user.membershipId],
+    );
+    if (!allowed)
+      throw new NotFoundException('Stock count branch not accessible');
+    return this.counts(b, branch, page, limit, status);
+  }
   requisitions(b: string, br: string | null, p = 1, l = 20, s?: string) {
     return this.list('stock_requisitions', b, br, p, l, s);
   }
@@ -203,7 +220,7 @@ export class InventoryDocumentsService {
           ? `,sl.name AS "supplyingLocationName",dl.name AS "requestingLocationName"`
           : `,sl.name AS "stockLocationName"`;
     const [d] = await this.db.query(
-      `SELECT d.*,d.document_number AS "documentNumber",d.created_at AS "createdAt",d.updated_at AS "updatedAt"${locations} FROM ${table} d${joins} WHERE d.business_id=$1 AND d.id=$2`,
+      `SELECT d.*,d.document_number AS "documentNumber",d.created_at AS "createdAt",d.updated_at AS "updatedAt"${locations},(SELECT name FROM branches WHERE id=sl.branch_id) AS "branchName" FROM ${table} d${joins} WHERE d.business_id=$1 AND d.id=$2`,
       [b, id],
     );
     if (!d) throw new NotFoundException('Inventory document not found');
@@ -519,8 +536,8 @@ export class InventoryDocumentsService {
         ],
       );
       await m.query(
-        `INSERT INTO stock_count_lines(stock_count_id,product_id,unit_id,expected_quantity)SELECT $1,p.id,p.base_unit_id,coalesce(ib.quantity_on_hand,0)FROM products p LEFT JOIN inventory_balances ib ON ib.business_id=$2 AND ib.stock_location_id=$3 AND ib.product_id=p.id WHERE p.business_id=$2 AND p.track_inventory AND p.is_active AND p.deleted_at IS NULL`,
-        [doc.id, b, loc.id],
+        `INSERT INTO stock_count_lines(stock_count_id,product_id,unit_id,expected_quantity)SELECT $1,p.id,p.base_unit_id,coalesce(ib.quantity_on_hand,0)FROM products p LEFT JOIN inventory_balances ib ON ib.business_id=$2 AND ib.stock_location_id=$3 AND ib.branch_id=$4 AND ib.product_id=p.id WHERE p.business_id=$2 AND p.track_inventory AND p.is_active AND p.deleted_at IS NULL`,
+        [doc.id, b, loc.id, loc.branch_id],
       );
       return doc;
     });
@@ -536,7 +553,7 @@ export class InventoryDocumentsService {
       if (doc.status !== 'DRAFT')
         throw new ConflictException('Posted or cancelled count is immutable');
       for (const x of d.lines) {
-        const result = await m.query(
+        const [result] = await m.query(
           `UPDATE stock_count_lines SET counted_quantity=$3,notes=$4,counted_by=$5,counted_at=now()WHERE id=$1 AND stock_count_id=$2 RETURNING id`,
           [x.lineId, id, x.countedQuantity, x.notes ?? null, u.sub],
         );
@@ -590,26 +607,37 @@ export class InventoryDocumentsService {
             userId: u.sub,
           });
       }
-      return (
-        await m.query(
-          `UPDATE stock_counts SET status='POSTED',posted_by=$2,posted_at=now(),updated_at=now()WHERE id=$1 RETURNING *`,
-          [id, u.sub],
-        )
-      )[0];
+      const [[count]] = await m.query(
+        `UPDATE stock_counts SET status='POSTED',posted_by=$2,posted_at=now(),updated_at=now()WHERE id=$1 RETURNING *`,
+        [id, u.sub],
+      );
+      return count;
     });
     await this.postInventoryVariance(b, u.sub, posted, 'STOCK_COUNT');
     return posted;
   }
-  private async postInventoryVariance(b: string, userId: string, document: any, type: 'STOCK_ADJUSTMENT' | 'STOCK_COUNT') {
-    const [row] = await this.db.query(`SELECT coalesce(sum(total_cost),0)::numeric movement FROM inventory_ledger_entries WHERE business_id=$1 AND document_type=$2 AND document_id=$3`, [b, type, document.id]);
+  private async postInventoryVariance(
+    b: string,
+    userId: string,
+    document: any,
+    type: 'STOCK_ADJUSTMENT' | 'STOCK_COUNT',
+  ) {
+    const [row] = await this.db.query(
+      `SELECT coalesce(sum(total_cost),0)::numeric movement FROM inventory_ledger_entries WHERE business_id=$1 AND document_type=$2 AND document_id=$3`,
+      [b, type, document.id],
+    );
     const movement = Number(row.movement);
     if (!movement) return;
     await this.accounting.postOperational(b, document.branch_id, userId, {
-      sourceModule: 'INVENTORY', sourceDocumentType: type, sourceDocumentId: document.id,
-      sourceDocumentNumber: document.document_number, postingDate: new Date().toISOString().slice(0, 10),
+      sourceModule: 'INVENTORY',
+      sourceDocumentType: type,
+      sourceDocumentId: document.id,
+      sourceDocumentNumber: document.document_number,
+      postingDate: new Date().toISOString().slice(0, 10),
       description: `${type.replace('_', ' ')}: ${document.document_number}`,
       debitAccountNumber: movement > 0 ? '1200' : '5300',
-      creditAccountNumber: movement > 0 ? '5300' : '1200', amount: Math.abs(movement),
+      creditAccountNumber: movement > 0 ? '5300' : '1200',
+      amount: Math.abs(movement),
     });
   }
   async createRequisition(b: string, u: AuthUser, d: RequisitionDto) {

@@ -186,6 +186,7 @@ export class PosService {
       paymentMethods,
       permissions: {
         canCreateOrder: has('sales.orders.create'),
+        requiresOrderShift: has('sales.payments.create'),
         canApplyDiscount: has('sales.discounts.apply'),
         canVoidOrder: has('sales.lines.void'),
         canProcessPayment: has('sales.payments.create'),
@@ -396,15 +397,19 @@ export class PosService {
   async createOrder(user: AuthUser, dto: PosCreateOrderDto) {
     await this.assertScope(user, dto.branchId, dto.stockLocationId);
     const created = await this.db.transaction(async (manager) => {
-      const [shift] = await manager.query(
+      // Order-taking staff do not operate a cash drawer. A user with payment
+      // permissions (including owners) must still use their own open shift.
+      const requiresShift = user.isBusinessOwner === true ||
+        user.permissions?.includes('sales.payments.create') !== false;
+      if (requiresShift || dto.shiftId) {
+        const [shift] = await manager.query(
         `SELECT id FROM cashier_shifts WHERE id=$1 AND business_id=$2 AND branch_id=$3
          AND user_id=$4 AND status='OPEN' FOR UPDATE`,
         [dto.shiftId, user.businessId, dto.branchId, user.sub],
-      );
-      if (!shift)
-        throw new ConflictException(
-          'An open shift is required to create an order',
         );
+        if (!shift)
+          throw new ConflictException('An open shift is required to create an order');
+      }
       if (dto.orderType === 'DINE_IN' && !dto.tableId)
         throw new UnprocessableEntityException(
           'A table is required for dine-in orders',
@@ -860,7 +865,11 @@ export class PosService {
         [orderId, businessId],
       );
       if (!order) throw new NotFoundException('Order not found');
-      if (['PAID', 'CLOSED'].includes(order.status))
+      const [tab] = await manager.query(
+        `SELECT status FROM sales_tabs WHERE id=$1 AND business_id=$2 FOR UPDATE`,
+        [order.sales_tab_id, businessId],
+      );
+      if (['PAID', 'CLOSED'].includes(tab?.status))
         throw new ConflictException('Paid or closed orders cannot be voided');
       if (order.status === 'VOIDED') return order;
       const lines = await manager.query(
@@ -896,7 +905,7 @@ export class PosService {
       const [remaining] = await manager.query(
         `SELECT 1 FROM sales_orders
          WHERE sales_tab_id=$1 AND id<>$2
-           AND status NOT IN('VOIDED','CANCELLED','CLOSED') LIMIT 1`,
+           AND status NOT IN('VOIDED','CANCELLED') LIMIT 1`,
         [order.sales_tab_id, orderId],
       );
       if (!remaining) {
@@ -1175,7 +1184,7 @@ export class PosService {
     documentNumber: string,
   ) {
     const [cost] = await this.db.query(
-      `SELECT coalesce(sum(abs(total_cost)),0)::numeric amount
+      `SELECT (coalesce(sum(abs(total_cost)),0) + coalesce((SELECT sum(cost_amount) FROM beverage_consumption_entries WHERE business_id=$1 AND source_type='SALES_TAB' AND source_id=$2 AND consumption_type='SALE'),0))::numeric amount
        FROM inventory_ledger_entries
        WHERE business_id=$1 AND document_type='SALES_TAB' AND document_id=$2
          AND entry_type='SALE_CONSUMPTION'`,

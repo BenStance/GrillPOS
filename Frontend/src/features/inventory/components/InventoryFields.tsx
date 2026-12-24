@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/Input";
 import type { InventoryLineInput, StockLocation } from "../inventory.types";
 import { inventoryKeys } from "../api/inventory.keys";
 
-function unwrapLocations(value: unknown): StockLocation[] {
+export function unwrapLocations(value: unknown): StockLocation[] {
   if (Array.isArray(value) && Array.isArray(value[0]))
     return value[0] as StockLocation[];
   if (Array.isArray(value)) return value as StockLocation[];

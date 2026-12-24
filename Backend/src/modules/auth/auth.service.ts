@@ -539,13 +539,23 @@ export class AuthService {
         requestedIp: ip ?? null,
       }),
     );
-    await this.email.send(
+    const delivered = await this.email.send(
       user.email,
       passwordResetTemplate(
         `${process.env.FRONTEND_URL}/reset-password?token=${raw}`,
         Number(process.env.PASSWORD_RESET_EXPIRES_IN_MINUTES ?? 15),
       ),
+      { requireDelivery: true },
     );
+    if (!delivered) {
+      this.logger.warn('Password reset email delivery failed');
+      // Production responses remain uniform to protect account existence.
+      if (process.env.NODE_ENV !== 'production') {
+        throw new ServiceUnavailableException(
+          'The email service is unavailable. Please try again later.',
+        );
+      }
+    }
     return message;
   }
   async resetPassword(dto: ResetPasswordDto) {

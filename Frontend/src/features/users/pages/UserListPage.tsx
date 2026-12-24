@@ -1,3 +1,4 @@
+import { SortableTable } from "@/components/common/SortableTable";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -355,7 +356,7 @@ export function UserListPage() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[850px] text-left text-sm">
+              <SortableTable className="w-full min-w-[850px] text-left text-sm">
                 <thead className="bg-surface-secondary text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="px-5 py-3">User</th><th className="px-5 py-3">Roles</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Last login</th><th className="px-5 py-3 text-right">Actions</th></tr></thead>
                 <tbody className="divide-y divide-border">
                   {users.map((user) => (
@@ -373,7 +374,7 @@ export function UserListPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </SortableTable>
             </div>
             <div className="flex flex-col gap-3 border-t border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-muted-foreground">Showing {users.length} of {data?.meta.total || 0} users</p><Pagination currentPage={page} totalPages={Math.max(data?.meta.totalPages || 1, 1)} onPageChange={setPage} /></div>
           </>

@@ -15,10 +15,10 @@ export default function StockCountCreatePage() {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: (payload: CountInput) => inventoryApi.createCount(payload),
-    onSuccess: async () => {
+    onSuccess: async (response) => {
       showToast("Stock count draft saved", "success");
       await queryClient.invalidateQueries({ queryKey: inventoryKeys.documents("stock-counts") });
-      navigate("/inventory/stock-counts");
+      navigate(`/inventory/stock-counts/${response.data.id}`);
     },
     onError: (e: ApiError) => showToast(e.message, "error"),
   });
